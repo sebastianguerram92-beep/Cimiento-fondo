@@ -174,8 +174,9 @@ const CAMPOS_SALDO = ["saldo", "saldoFecha", "invertidoAlternativas", "posicione
 
 type Aviso = () => Promise<boolean>;
 // El acuse a quien pagó no cuenta para el mensaje "le llegó un correo a quien valida".
-const enviarAcuse = async (miembros: Data, pago: Doc, detalle = "") => {
-  const c = acuse({ miembros } as Fondo, pago, detalle);
+const enviarAcuse = async (miembros: Data, pago: Doc, detalle = "", reenvio = false, copiaA = "") => {
+  const c = acuse({ miembros } as Fondo, pago, detalle, reenvio);
+  if (c && copiaA && !c.para.includes(copiaA)) c.para.push(copiaA);
   if (c) await enviar(c).catch((e) => console.error("Acuse de pago", e));
   return false;
 };
@@ -559,6 +560,8 @@ export default async (req: Request, context: Context) => {
         console.error("Reenviar aviso", e);
         return error("No se pudo enviar el correo: " + (e?.message || e), 502);
       }
+      // Copia a quien pagó (y a quien reenvía, si es otra persona).
+      await enviarAcuse(yo.miembros, { ...base, monto: total }, detalle, true, yo.id !== base.miembro ? String(yo.m.email || "") : "");
       return json({ ok: true });
     }
 

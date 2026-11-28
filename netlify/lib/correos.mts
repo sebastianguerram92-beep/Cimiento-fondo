@@ -235,7 +235,7 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
 }
 
 /** Acuse para quien registró el pago: le confirma que quedó enviado y que falta la validación. */
-export function acuse(f: Fondo, pago: Doc, detalle = ""): Correo | null {
+export function acuse(f: Fondo, pago: Doc, detalle = "", reenvio = false): Correo | null {
   const m = f.miembros[pago.miembro];
   if (!m?.email || pago.estado !== "pendiente") return null;
   const tipo = pago.tipo === "interes" ? "intereses de mora" : "aporte";
@@ -244,11 +244,12 @@ export function acuse(f: Fondo, pago: Doc, detalle = ""): Correo | null {
   const t1 = detalle
     ? `Hola ${primerNombre(m)}, recibimos tu pago para ponerte al día por ${cop(pago.monto)}, transferido el ${fechaLarga(pago.fecha)}.`
     : `Hola ${primerNombre(m)}, recibimos tu pago de ${tipo} de ${mesNombre(pago.periodo)} por ${cop(pago.monto)}, transferido el ${fechaLarga(pago.fecha)}.`;
-  const t2 = `Quedó por validar: ${quien} revisa que el dinero haya entrado a la cuenta. Te llegará otro correo cuando quede validado. No tienes que hacer nada más.`;
+  const t0 = reenvio ? `Le volvimos a mandar a ${quien} el aviso para validar tu pago, con el pantallazo. ` : "";
+  const t2 = `${t0}Quedó por validar: ${quien} revisa que el dinero haya entrado a la cuenta. Te llegará otro correo cuando quede validado. No tienes que hacer nada más.`;
   return {
     tipo: "acuse",
     para: [m.email],
-    asunto: detalle ? `Recibimos tu pago: ${cop(pago.monto)} (ponerse al día)` : `Recibimos tu pago: ${cop(pago.monto)} (${mesNombre(pago.periodo)})`,
+    asunto: `${reenvio ? "Reenviamos a validar tu pago" : "Recibimos tu pago"}: ${cop(pago.monto)} (${detalle ? "ponerse al día" : mesNombre(pago.periodo)})`,
     texto: `${t1}\n${detalle ? "\n" + detalle + "\n" : ""}\n${t2}\n\n${sitio()}/#aportes`,
     html: marco("Recibimos tu pago", p(esc(t1)) + (detalle ? p(esc(detalle).replace(/\n/g, "<br>")) : "") + p(esc(t2))),
   };

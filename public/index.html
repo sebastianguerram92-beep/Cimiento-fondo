@@ -153,6 +153,45 @@ svg text{fill:var(--muted);font-family:var(--body)}
   h1{font-size:24px}
   .who .name{display:none}
 }
+/* Reglas */
+.rg section.card{scroll-margin-top:84px}
+.rg h3{margin-top:4px}
+.rg-pd{white-space:normal;line-height:1.35}
+.rg-src{font-size:12px;color:var(--muted)}
+.rg-nav{display:flex;flex-wrap:wrap;gap:8px}
+.rg-nav button{border:1px solid var(--line);min-height:36px;padding:0 14px;font-size:13px}
+.rg-kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.rg-kpi .big{font-size:24px;color:var(--brand)}
+.rg-flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rg-flow li{display:flex;gap:12px;align-items:flex-start;position:relative;padding-bottom:14px}
+.rg-flow li:last-child{padding-bottom:0}
+.rg-flow li:not(:last-child)::before{content:"";position:absolute;left:13px;top:28px;bottom:2px;border-left:2px solid var(--line)}
+.rg-flow li>b{flex:none;width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font-size:12.5px;background:var(--brand-soft);color:var(--brand);position:relative}
+.rg-flow li.ok>b{background:var(--ok-bg);color:var(--ok)} .rg-flow li.warn>b{background:var(--warn-bg);color:var(--warn-fg)} .rg-flow li.bad>b{background:var(--bad-bg);color:var(--bad-fg)}
+.rg-flow li>div{display:flex;flex-direction:column;gap:2px;padding-top:3px;min-width:0}
+.rg-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.rg-box{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.rg-cols{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:150px}
+.rg-cols>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.rg-cols i{display:block;width:100%;max-width:44px;background:var(--brand);border-radius:6px 6px 2px 2px}
+.rg-cols>div:last-child i{background:var(--amber)}
+.rg-tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.rg-tl>div{padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:13px;border-top:5px solid}
+.rg-tl>div:first-child{border-radius:10px 0 0 10px} .rg-tl>div:last-child{border-radius:0 10px 10px 0}
+.rg-tl .ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)} .rg-tl .warn{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--amber)} .rg-tl .bad{background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad)}
+.rg-bars{display:flex;flex-direction:column;gap:14px}
+.rg-bar{display:flex;flex-direction:column;gap:5px}
+.rg-bar-l{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.rg-bar .bar{height:14px;border-radius:7px}
+.rg-bar.warn .bar span{background:var(--amber)} .rg-bar.bad .bar span{background:var(--bad)}
+.rg-mix{display:flex;gap:3px;border-radius:10px;overflow:hidden;font-size:13px;font-weight:600}
+.rg-mix span{padding:10px 12px;min-width:0}
+.rg-mix span:first-child{background:var(--amber);color:#2B1D05} .rg-mix span:last-child{background:var(--brand);color:var(--brand-fg)}
+@media (max-width:560px){
+  .rg-tl{grid-template-columns:1fr}
+  .rg-tl>div{border-top:0;border-left:5px solid}
+  .rg-tl>div:first-child{border-radius:10px 10px 0 0} .rg-tl>div:last-child{border-radius:0 0 10px 10px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -168,6 +207,7 @@ const IC = {
   inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   mi:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   aportes:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  reglas:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
   fondo:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   gestion:'<path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
@@ -331,7 +371,7 @@ function toast(msg){
   if(!t){ t=document.createElement("div"); t.id="toast"; t.className="toast"; t.setAttribute("role","status"); document.body.appendChild(t); }
   t.textContent = msg; t.hidden = false; toastT = setTimeout(()=>{ t.hidden = true; }, 2600);
 }
-const ROUTES = ["inicio","mi","aportes","gestion","entrar"];
+const ROUTES = ["inicio","mi","aportes","reglas","gestion","entrar"];
 const ruta = () => { const r = location.hash.slice(1); return ROUTES.includes(r) ? r : "inicio"; };
 let loginSel = null, loginMsg = "";
 
@@ -349,7 +389,7 @@ function render(){
   if (logueado && r === "entrar") r = "mi";
   if (r === "gestion" && !verGestion()) r = "inicio";
   const tabs = [["inicio","Inicio"]];
-  if (logueado){ tabs.push(["mi","Mi parte"],["aportes","Aportes"]); if (verGestion()) tabs.push(["gestion","Gestión"]); }
+  if (logueado){ tabs.push(["mi","Mi parte"],["aportes","Aportes"],["reglas","Reglas"]); if (verGestion()) tabs.push(["gestion","Gestión"]); }
   const nav = tabs.map(([k,l])=>`<a href="#${k}" ${k===r?'aria-current="page"':''}>${icon(k)}${l}</a>`).join("");
   const m = logueado ? miembro(yo) : null;
   const sim = ss.get("cim-fecha-sim");
@@ -363,7 +403,7 @@ function render(){
     ${quien}
   </div></header>
   ${sim?`<div class="wrap" style="padding-top:12px"><div class="alert warn"><div><strong>Viendo el fondo como si hoy fuera ${fechaLarga(sim)}</strong><span class="small">Modo de prueba. <button class="btn small ghost" data-act="sim-off" style="color:inherit;text-decoration:underline;min-height:0;padding:0">Volver a hoy</button></span></div></div></div>`:""}
-  ${r==="entrar" ? vistaLogin() : `<main class="wrap">${({inicio:vistaGeneral,mi:vistaInicio,aportes:vistaAportes,gestion:vistaGestion})[r]()}</main>`}
+  ${r==="entrar" ? vistaLogin() : `<main class="wrap">${({inicio:vistaGeneral,mi:vistaInicio,aportes:vistaAportes,reglas:vistaReglas,gestion:vistaGestion})[r]()}</main>`}
   ${logueado?`<nav class="bottomnav" style="--n:${tabs.length}" aria-label="Secciones">${nav}</nav>`:""}`;
   if (r === "gestion") desplegables();
   bind();
@@ -681,6 +721,151 @@ function tarjetaIntereses(est){
     <span class="small muted">Los intereses de mora entran al fondo y benefician a todos según su participación.</span>
   </section>`;
 }
+/* ---------- Reglas: resumen del contrato, el memorando y la minuta del 5-nov-2026 ---------- */
+// Las cifras que se pueden cambiar en Gestión > Reglas del fondo se leen de cfg(), así esta pestaña no se desfasa.
+function vistaReglas(){
+  const c = cfg(), me = c.mesesExclusion, pe = c.penalidadExclusion, pr = c.penalidadRetiro, alt = c.maxAlternativas;
+  const PD = t => `<span class="pill warn rg-pd">Por definir${t?": "+t:""}</span>`;
+  const fuente = t => `<span class="rg-src">${t}</span>`;
+  const paso = (n, tit, txt, cls="") => `<li class="${cls}"><b>${n}</b><div><strong>${tit}</strong>${txt?`<span class="small muted">${txt}</span>`:""}</div></li>`;
+  const barra = (lbl, pct, val, nota, cls="") => `<div class="rg-bar ${cls}"><div class="rg-bar-l"><span>${lbl}</span><strong class="num">${val}</strong></div><div class="bar" role="img" aria-label="${esc(lbl)}: ${esc(val)}"><span style="width:${Math.max(0,Math.min(100,pct))}%"></span></div>${nota?`<div class="small muted">${nota}</div>`:""}</div>`;
+  const escala = [["jul",100000],["ago",110000],["sep",121000],["oct",133100],["nov",146410],["dic",161051]];
+  const maxE = 161051;
+  const secciones = [["rg-entrada","Entrada"],["rg-mora","Aportes y mora"],["rg-salida","Salida"],["rg-venta","Venta de participación"],["rg-decisiones","Decisiones"],["rg-pendiente","Por definir"]];
+  return `<div class="stack rg">
+  <div><h1>Reglas del fondo</h1>
+    <p class="muted small" style="margin:6px 0 0;max-width:70ch">Resumen del contrato de cuentas en participación, del memorando firmado el 16 de julio de 2026 y de los acuerdos de la reunión del 5 de noviembre de 2026. Los acuerdos de la reunión mandan sobre el contrato mientras se formalizan. Esto es un resumen: si hay diferencia, vale el documento firmado.</p></div>
+  <nav class="rg-nav" aria-label="Temas">${secciones.map(([id,l])=>`<button class="pill n" data-act="ir" data-id="${id}">${l}</button>`).join("")}</nav>
+
+  <section class="card" id="rg-entrada"><div class="row"><h2>Entrada</h2>${fuente("Contrato cl. 1, 14, 16, 30, 33 · Memorando cl. 6")}</div>
+    <div class="kpis">
+      <div class="rg-kpi"><span class="big">9</span><span class="small muted">fundadores: 1 partícipe gestor y 8 partícipes ocultos. Cada uno responde solo hasta lo que aportó.</span></div>
+      <div class="rg-kpi"><span class="big num">${COP(c.valorNominal)}</span><span class="small muted">= 1 cuota. Tu porcentaje es tus cuotas sobre el total. El valor de la cuota no cambia; las ganancias se suman como cuotas nuevas.</span></div>
+      <div class="rg-kpi"><span class="big">Año 1</span><span class="small muted">nadie nuevo entra ni se venden cuotas durante el primer año del contrato.</span></div>
+    </div>
+    <h3>Cómo entra alguien nuevo (después del primer año)</h3>
+    <ol class="rg-flow">
+      ${paso(1,"Lo propone un integrante","Mientras tanto, nadie puede ofrecer el fondo a personas de fuera.")}
+      ${paso(2,"Lo aprueban todos","Unanimidad del comité: basta un voto en contra para que no entre.")}
+      ${paso(3,"Firma un otrosí de adhesión","Acepta el contrato completo. Solo entonces recibe cuotas.")}
+    </ol>
+    <div class="alert n"><div><strong>Todos aportan lo mismo</strong><span class="small">Nadie puede poner más plata por su cuenta para subir su porcentaje. Los porcentajes solo cambian por un aporte extraordinario aprobado que alguien no ponga, o por la capitalización de utilidades.</span></div></div>
+  </section>
+
+  <section class="card" id="rg-mora"><div class="row"><h2>Aportes y mora</h2>${fuente("Contrato cl. 12, 13, 16, 17, 18, 20 · Reunión 5-nov")}</div>
+    <h3>Cuota mensual: sube 10% cada mes el primer semestre</h3>
+    <div class="rg-cols" role="img" aria-label="Escala de aportes de julio a diciembre de 2026, de 100.000 a 161.051 pesos">
+      ${escala.map(([m,v])=>`<div><span class="small num">${NUM(v/1000,1)}k</span><i style="height:${Math.round(v/maxE*100)}%"></i><span class="small muted">${m}</span></div>`).join("")}
+    </div>
+    <div class="small muted">Desde 2027 la cuota la fija el comité con el 70%, y nunca puede bajar de la última (${COP(161051)}). ${PD("cuota 2027 y cuota máxima, en diciembre")}</div>
+    <h3>El mes de cada aporte</h3>
+    <div class="rg-tl" role="img" aria-label="Línea de tiempo de la mora">
+      <div class="ok"><strong>Día ${c.diaInicio} al ${c.diaFin}</strong><span>Pagas la cuota del mes anterior</span></div>
+      <div class="warn"><strong>Día ${c.diaFin+1}</strong><span>Quedas en mora: pierdes el voto (conservas la voz) y corren intereses a la tasa de usura</span></div>
+      <div class="warn"><strong>Mes 2</strong><span>Te llega una alerta. Las cuotas siguientes se siguen sumando</span></div>
+      <div class="bad"><strong>Mes ${me}</strong><span>Exclusión automática y penalidad del ${NUM(pe)}% de tu participación</span></div>
+    </div>
+    <div class="alert ok"><div><strong>Excepciones sin penalidad</strong><span class="small">Enfermedad grave tuya o de un familiar en primer grado, pérdida de empleo o insolvencia demostrable, o fuerza mayor. No es automática: pides por escrito con soportes, y la aprueba el 70% del comité sin tu voto.</span></div></div>
+    <div class="alert n"><div><strong>Aportes extraordinarios</strong><span class="small">Solo se votan en junio o diciembre y necesitan el 70%. Si alguien no pone su parte, otros pueden ponerla y reciben esas cuotas, así que los porcentajes cambian. ${PD("llamados a capital para una inversión específica")}</span></div></div>
+  </section>
+
+  <section class="card" id="rg-salida"><div class="row"><h2>Salida</h2>${fuente("Contrato cl. 18 a 21, 34, 35 · Reunión 5-nov")}</div>
+    <div class="rg-split">
+      <div class="rg-box"><h3>Retiro voluntario</h3>
+        <ol class="rg-flow">
+          ${paso(1,"Estar al día y avisar por escrito","Al gestor y al comité, 3 meses antes. Dices cuántas cuotas tienes y la fecha.")}
+          ${paso(2,"90 días: los demás tienen preferencia","Pueden comprar tus cuotas en proporción a su participación o como acuerden entre ellos.")}
+          ${paso("✓","Si las compran","Sales sin penalidad.","ok")}
+          ${paso("!",`Si nadie las compra`,`El fondo liquida tu parte con penalidad del ${NUM(pr)}% y te paga en 30 días.`,"warn")}
+        </ol>
+        <div class="small muted">Al retirarte solo puedes vender a integrantes, nunca a alguien de fuera. La penalidad se queda en el fondo como cuotas nuevas para los que siguen.</div>
+      </div>
+      <div class="rg-box"><h3>Exclusión</h3>
+        <ol class="rg-flow">
+          ${paso("A",`Por mora: ${me} meses`,`Automática, sin votación. Penalidad del ${NUM(pe)}% y pago en 30 días, sin intereses.`,"bad")}
+          ${paso("B","Por justa causa",`Delitos contra el fondo o sus integrantes, mentir en las declaraciones, competencia desleal, abuso de posición o incumplimiento grave y repetido sin corregir en 30 días. La aprueba el 75% de las cuotas sin el voto del afectado. Penalidad del ${NUM(pe)}%, más los perjuicios que se prueben.`,"bad")}
+        </ol>
+      </div>
+    </div>
+    <h3>¿Cuánto recibes al salir?</h3>
+    <div class="small muted" style="margin-top:-6px">Sobre el valor de tu participación al Valor en Libros de la cuota. ${PD("cómo se calcula el Valor en Libros")}</div>
+    <div class="rg-bars">
+      ${barra("Retiro y los demás compran tus cuotas",100,"100%","Sin penalidad. El contrato no fija el precio de esta compra.")}
+      ${barra("Fallecimiento",100,"100%","Los herederos no entran al fondo. Se liquida todo sin penalidad y se paga a la sucesión en 60 días.")}
+      ${barra("Retiro y nadie compra",100-pr,PCT(100-pr,0),"Pago en 30 días.","warn")}
+      ${barra("Exclusión por mora o justa causa",100-pe,PCT(100-pe,0),"Pago en 30 días.","bad")}
+    </div>
+    <div class="alert n"><div><strong>Divorcio o herencia de cuotas</strong><span class="small">Quien reciba cuotas por un divorcio o una sentencia tiene 30 días para vendérselas a los integrantes al Valor en Libros, o pedir entrar (unanimidad). Si no lo aceptan, conserva solo los derechos económicos, sin voto ni voz.</span></div></div>
+  </section>
+
+  <section class="card" id="rg-venta"><div class="row"><h2>Venta de participación</h2>${fuente("Contrato cl. 30, 31, 32")}</div>
+    <div class="small muted">Vender es distinto de retirarse: aplica cuando tienes un comprador y un precio. No se puede vender durante el primer año.</div>
+    <ol class="rg-flow">
+      ${paso(1,"Oferta escrita al gestor","Cuántas cuotas, precio, forma de pago, comprador si lo hay, y si aceptas vender solo una parte.")}
+      ${paso(2,"5 días hábiles","El gestor la pasa a todos los integrantes.")}
+      ${paso(3,"15 días hábiles: preferencia de los integrantes","Cada uno puede comprar a prorrata de su participación, en las mismas condiciones.")}
+      ${paso(4,"7 días hábiles: acrecimiento","Lo que nadie tomó se ofrece a quienes compraron toda su parte.")}
+      ${paso(5,"20 días hábiles: decide el comité","Con el 70%, el fondo puede recomprar las cuotas. Para que entre el comprador de fuera se necesita aprobación unánime, que solo se puede negar con justa causa.")}
+      ${paso("!","Si nada de lo anterior pasa","Esas cuotas se liquidan al Valor en Libros, sin penalidad.","warn")}
+    </ol>
+    <div class="alert n"><div><strong>Derecho de acompañamiento</strong><span class="small">Si alguien con más del 25% de las cuotas le vende a un tercero, los demás tienen 10 días hábiles para sumarse y vender en las mismas condiciones.</span></div></div>
+  </section>
+
+  <section class="card" id="rg-decisiones"><div class="row"><h2>Toma de decisiones</h2>${fuente("Contrato cl. 10, 24 a 29 · Memorando cl. 11 · Reunión 5-nov")}</div>
+    <div class="small muted">Decide el Comité de Miembros: los 9 integrantes. Los votos pesan según las cuotas de cada uno (hoy casi iguales). Quien está en mora no vota. Se puede votar en persona, por videollamada o con poder escrito.</div>
+    <div class="rg-bars">
+      ${barra("Mayoría simple",51,"50% + 1","Operación del día a día, inversiones habituales dentro de los límites, actas, cambiar roles internos.")}
+      ${barra("Desbloqueo",60,"60%","De las cuotas presentes, para activar el mecanismo antibloqueo.")}
+      ${barra("Mayoría calificada",70,"70%","Inversiones de más del 50% del fondo o de alto riesgo, aportes extraordinarios, repartir utilidades, cuota mensual desde 2027, excepciones por fuerza mayor, operaciones con conflicto de interés, recomprar cuotas, remover al gestor.")}
+      ${barra("Mayoría especial",75,"75%","Exclusión por justa causa, sin el voto del afectado.")}
+      ${barra("Unanimidad",100,"100%","Cambiar el contrato, que entre alguien nuevo, liquidar el fondo, convertirlo en S.A.S., nombrar un gestor nuevo.")}
+    </div>
+    <div class="small">${PD()} Falta precisar si los porcentajes se cuentan sobre todos los integrantes habilitados o solo sobre los votos emitidos.</div>
+    <h3>Cómo se aprueba una inversión</h3>
+    <ol class="rg-flow">
+      ${paso(1,"Propuesta escrita","Instrumento, entidad o contraparte, monto, plazo, rentabilidad esperada, riesgos y soportes.")}
+      ${paso(2,"Concepto del supervisor","Revisa si cumple la política. Su concepto no obliga.")}
+      ${paso(3,"Votación","Mayoría simple si está dentro de los límites; 70% si es más de la mitad del fondo o de alto riesgo.")}
+    </ol>
+    <div class="rg-mix" role="img" aria-label="Límites del portafolio: hasta ${alt}% en inversiones alternativas y al menos ${100-alt}% en renta fija">
+      <span style="flex:${alt}">Hasta ${alt}% alternativas</span><span style="flex:${100-alt}">Mín. ${100-alt}% renta fija</span>
+    </div>
+    <div class="small muted">Prohibido: esquemas piramidales o sin soportes, derivados especulativos o con apalancamiento mayor a 1 vez, y actividades ilícitas. Los préstamos a integrantes o a sus negocios se pueden evaluar si se declara el conflicto de interés y el comité aprueba. ${PD("con qué mayoría (el contrato pide unanimidad)")}</div>
+    <h3>Si hay bloqueo o desacuerdo</h3>
+    <ol class="rg-flow">
+      ${paso(1,"Mecanismo antibloqueo","Si una decisión no logra su mayoría, cualquiera lo invoca y se activa con el 60% de las cuotas presentes. No aplica a cambios del contrato, cuota mensual, nuevos integrantes, liquidación, exclusión ni derecho de preferencia.")}
+      ${paso(2,"Segunda votación en 15 días","Con la misma mayoría que pide el tema.")}
+      ${paso(3,"Arreglo directo: 30 días","Se intenta resolver entre las partes, desde el aviso escrito.")}
+      ${paso(4,"Arbitraje en Medellín","Centro de Arbitraje de la Cámara de Comercio de Medellín, un árbitro, decisión definitiva.")}
+    </ol>
+    <h3>Roles y reuniones</h3>
+    <div class="list small">
+      <div><span>Gestor y tesorería</span><strong>Felipe Martínez</strong></div>
+      <div><span>Coordinación y actas</span><strong>Federico Herrera</strong></div>
+      <div><span>Supervisión financiera</span><strong>Alejandro Martínez</strong></div>
+      <div><span>Responsable legal (suplente de coordinación)</span><strong>Nicolás Otálvaro</strong></div>
+      <div><span>Plataforma</span><strong>Sebastián Guerra</strong></div>
+      <div><span>Reuniones ordinarias y reporte del gestor</span><strong>Cada trimestre</strong></div>
+    </div>
+    <div class="small muted">Los roles internos se cambian con mayoría simple. Todas las decisiones quedan en actas numeradas, firmadas por el coordinador y el responsable legal. Quien tenga un conflicto de interés debe avisarlo por escrito al responsable legal.</div>
+  </section>
+
+  <section class="card" id="rg-pendiente"><div class="row"><h2>Por definir</h2><span class="pill warn">8 temas</span></div>
+    <div class="small muted">Temas que el contrato no resuelve o que la reunión dejó abiertos.</div>
+    <div class="list small rg-pend">
+      <div><span><strong>Llamados a capital por inversión</strong><br><span class="muted">Cómo se pide plata para una inversión puntual y cómo cambian las participaciones si alguien no pone.</span></span></div>
+      <div><span><strong>Valor en Libros para las salidas</strong><br><span class="muted">Cómo se calcula, hasta qué fecha cuentan rendimientos y cómo se paga si la plata está en un inmueble.</span></span></div>
+      <div><span><strong>Multas por pagar tarde</strong><br><span class="muted">Hoy hay intereses de mora a la tasa de usura y la penalidad de exclusión. Falta definir si habrá multas adicionales y de cuánto.</span></span></div>
+      <div><span><strong>Cómo se cuentan las mayorías</strong><br><span class="muted">Sobre todos los habilitados o solo sobre los votos emitidos.</span></span></div>
+      <div><span><strong>Cláusula de arbitraje en el contrato</strong><br><span class="muted">El contrato la menciona pero no la incluye. El memorando pacta arbitraje en Medellín.</span></span></div>
+      <div><span><strong>Cuota 2027 y cuota máxima</strong><br><span class="muted">Se decide en la reunión de diciembre.</span></span></div>
+      <div><span><strong>Fallecimiento</strong><br><span class="muted">El procedimiento para reconocer a los herederos.</span></span></div>
+      <div><span><strong>Paso a S.A.S.</strong><br><span class="muted">El contrato la vuelve obligatoria al llegar a ${COP(50000000)}; en la reunión quedó como referencia para estudiarla, no como obligación.</span></span></div>
+    </div>
+  </section>
+  </div>`;
+}
+
 function vistaGestion(){
   const c = cfg(), h = hoy();
   const pend = Object.entries(S.pagos).map(([id,p])=>({id,...p})).filter(p=>p.estado==="pendiente").sort((a,b)=>a.fecha.localeCompare(b.fecha));
@@ -998,6 +1183,7 @@ async function onAct(ev){
   else if (a==="correos-prueba"){ try { const d=await api("correos-prueba",{method:"POST"}); toast(`Te enviamos ${d.enviados} correos de ejemplo a ${d.a}`); } catch(e){ toast(e.message); } }
   else if (a==="respaldo"){ try { const d=await api("exportar"); const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})); const l=document.createElement("a"); l.href=url; l.download="cimiento-respaldo-"+hoy()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); } catch(e){ toast(e.message); } }
   else if (a==="drive-sync"){ try { const d=await api("drive-sincronizar",{method:"POST"}); toast(`Enviados ${d.ok}`+(d.fallos?`, fallaron ${d.fallos}`:"")+(d.quedan?`, quedan ${d.quedan} (vuelve a tocar)`:"")); } catch(e){ toast(e.message); } await cargar(); }
+  else if (a==="ir"){ const s=document.getElementById(id); if(s) s.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); }
   else if (a==="recargar"){ MODE="cargando"; await cargar(); }
   else if (a==="sim-off"){ ss.set("cim-fecha-sim",null); render(); }
   else if (a==="validar"||a==="rechazar"){ const p=S.pagos[id]; await put("pagos", id, {...p, estado: a==="validar"?"validado":"rechazado", validadoPor:yo, validadoEn:new Date().toISOString()}); toast(a==="validar"?"Pago validado":"Pago rechazado"); }

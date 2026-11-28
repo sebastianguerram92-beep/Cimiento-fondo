@@ -115,7 +115,7 @@ export function bloqueFondo(f: Fondo, hoy: string) {
 
   // KPIs
   const kpi = (t: string, v: string, col = "#1b1f1d") => `<td style="padding:10px;background:#f4f4f2;border-radius:10px" width="33%"><div style="font-size:11px;color:${GRIS}">${t}</div><div style="font-size:16px;font-weight:700;color:${col}">${v}</div></td>`;
-  let h = `<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin:0 -6px"><tr>${kpi("Valor del fondo", cop(saldo), VERDE)}${kpi("Total aportado", cop(aportado))}${kpi("Rendimiento", (rend >= 0 ? "+" : "") + cop(rend), rend >= 0 ? VERDE : "#9b2c22")}</tr></table>`;
+  let h = `<table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin:0 -6px"><tr>${kpi("Valor del fondo", cop(saldo), VERDE)}${kpi("Total aportado", cop(aportado))}${kpi("Rendimiento", (rend >= 0 ? "+" : "−") + cop(Math.abs(rend)), rend >= 0 ? VERDE : "#9b2c22")}</tr></table>`;
 
   // Camino a la meta
   const pm = saldo / meta * 100;
@@ -186,7 +186,10 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
   const o = Object.entries(f.obligaciones).map(([id, x]) => ({ id, ...x })).filter((x) => x.vence < hoy).sort((a, b) => b.vence.localeCompare(a.vence))[0];
   if (!o) return [];
   const filas = Object.entries(f.miembros).sort((a, b) => String(a[1].nombre).localeCompare(String(b[1].nombre))).map(([id, m]) => {
-    const e = estado(f, id, hoy);
+    const e0 = estado(f, id, hoy);
+    // Un pago registrado a tiempo que aún no se valida no es mora: se muestra como "Pago por validar".
+    const vencidas = e0.vencidas.filter((v) => e0.porValidarDe(v.periodo) < v.falta);
+    const e = { ...e0, vencidas, meses: vencidas.length, pendiente: vencidas.reduce((s, v) => s + v.falta, 0), interesPendiente: Math.max(0, e0.interesPendiente - e0.vencidas.filter((v) => !vencidas.includes(v)).reduce((s, v) => s + v.interes, 0)) };
     const pagado = e.pagadoDe(o.periodo), revisar = e.porValidarDe(o.periodo);
     const situacion = pagado >= Number(o.monto) ? "Pagó" : revisar > 0 ? "Pago por validar" : pagado > 0 ? `Pagó ${cop(pagado)} de ${cop(o.monto)}` : "No pagó";
     return { id, m, e, situacion };
@@ -229,6 +232,26 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
     out.push({ tipo: "alerta-exclusion", para: [x.m.email], asunto: `Importante: estás a un mes de la exclusión del fondo`, texto: `${t1}\n\n${t2}\n\n${t3}\n\n${sitio()}/#aportes`, html: marco("Estás a un mes de la exclusión", p(esc(t1)) + p(`<strong>${esc(t2)}</strong>`) + p(esc(t3))) });
   }
   return out;
+}
+
+/** Acuse para quien registró el pago: le confirma que quedó enviado y que falta la validación. */
+export function acuse(f: Fondo, pago: Doc, detalle = ""): Correo | null {
+  const m = f.miembros[pago.miembro];
+  if (!m?.email || pago.estado !== "pendiente") return null;
+  const tipo = pago.tipo === "interes" ? "intereses de mora" : "aporte";
+  const validan = Object.values(f.miembros).filter((x) => (x.roles || []).includes("validador")).map(primerNombre).filter(Boolean);
+  const quien = validan.length ? validan.join(" o ") : "quien valida los pagos";
+  const t1 = detalle
+    ? `Hola ${primerNombre(m)}, recibimos tu pago para ponerte al día por ${cop(pago.monto)}, transferido el ${fechaLarga(pago.fecha)}.`
+    : `Hola ${primerNombre(m)}, recibimos tu pago de ${tipo} de ${mesNombre(pago.periodo)} por ${cop(pago.monto)}, transferido el ${fechaLarga(pago.fecha)}.`;
+  const t2 = `Quedó por validar: ${quien} revisa que el dinero haya entrado a la cuenta. Te llegará otro correo cuando quede validado. No tienes que hacer nada más.`;
+  return {
+    tipo: "acuse",
+    para: [m.email],
+    asunto: detalle ? `Recibimos tu pago: ${cop(pago.monto)} (ponerse al día)` : `Recibimos tu pago: ${cop(pago.monto)} (${mesNombre(pago.periodo)})`,
+    texto: `${t1}\n${detalle ? "\n" + detalle + "\n" : ""}\n${t2}\n\n${sitio()}/#aportes`,
+    html: marco("Recibimos tu pago", p(esc(t1)) + (detalle ? p(esc(detalle).replace(/\n/g, "<br>")) : "") + p(esc(t2))),
+  };
 }
 
 export function confirmacion(f: Fondo, pago: Doc): Correo | null {

@@ -407,8 +407,34 @@ function render(){
   ${logueado?`<nav class="bottomnav" style="--n:${tabs.length}" aria-label="Secciones">${nav}</nav>`:""}`;
   if (r === "gestion") desplegables();
   bind();
+  restaurarBorrador();
   if (active){ const el=document.getElementById(active); if(el) el.focus(); }
 }
+// Borrador de formularios: lo que la persona escribió o eligió (incluida la foto del comprobante)
+// sobrevive a los refrescos automáticos. En el celular, al abrir la galería la app pasa a segundo
+// plano y al volver se recargaban los datos, lo que borraba la foto recién elegida.
+const borrador = new Map();
+let eligiendoArchivo = 0;
+function aplicarCampo(el, v){
+  if (v instanceof File){ try { const dt = new DataTransfer(); dt.items.add(v); el.files = dt.files; } catch(e){} }
+  else el.value = v;
+}
+function restaurarBorrador(){
+  borrador.forEach((v, id)=>{ const el = document.getElementById(id); if (el && el.form) aplicarCampo(el, v); });
+}
+document.addEventListener("click", e=>{ if (e.target && e.target.type === "file") eligiendoArchivo = Date.now(); }, true);
+["input","change"].forEach(t=>document.addEventListener(t, e=>{
+  const el = e.target;
+  if (!el || !el.id || !el.form || el.type === "password") return;
+  const v = el.type === "file" ? el.files[0] : el.value;
+  if (el.type === "file" && !v) return;
+  borrador.set(el.id, v);
+  if (el.type === "file") eligiendoArchivo = 0;
+}, true));
+function limpiarBorrador(form){ if (form) [...form.elements].forEach(el=>el.id && borrador.delete(el.id)); else borrador.clear(); }
+// Recargar datos en segundo plano solo cuando no hay nada a medio llenar ni una foto eligiéndose.
+const puedeRefrescar = () => !document.hidden && !document.querySelector("form :focus") && Date.now() - eligiendoArchivo > 120000;
+
 // Gestión: cada sección es un desplegable; se recuerda cuáles dejaste abiertas.
 function desplegables(){
   let abiertas; try { abiertas = JSON.parse(ss.get("cim-gestion-abiertas")||"null"); } catch(e){ abiertas = null; }
@@ -1099,15 +1125,16 @@ function bind(){
     const ev = el.type==="checkbox" ? "change" : "click";
     el.addEventListener(ev, onAct);
   });
-  const on = (id, fn) => { const f=document.getElementById(id); if(f) f.addEventListener("submit", ev=>{ ev.preventDefault(); fn(); }); };
+  const on = (id, fn) => { const f=document.getElementById(id); if(f) f.addEventListener("submit", async ev=>{ ev.preventDefault(); try { await fn(); } finally { limpiarBorrador(f); } }); };
   on("f-login", async()=>{ try { const pass=val("lg-pass"); const d = await api("entrar",{method:"POST", body:{id:loginSel, pass}}); claveSesion={id:d.id, pass}; await bioRefrescarClave(d.id, pass); token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); } catch(e){ loginMsg=e.message; render(); } });
   on("f-crear", async()=>{ if(val("cp-1")!==val("cp-2")){ loginMsg="Las dos contraseñas no coinciden."; render(); return; } try { const d = await api("crear-clave",{method:"POST", body:{id:loginSel, pass:val("cp-1"), codigo:val("cp-cod")}}); claveSesion={id:d.id, pass:val("cp-1")}; token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); toast("Contraseña creada"); } catch(e){ loginMsg=e.message; render(); } });
   on("f-pago", async()=>{ const monto=numVal("pg-monto"); if(!(monto>0)){ toast("Escribe un monto válido"); return; }
-    const f=document.getElementById("pg-comp").files[0]; if(!f){ toast("Sube el pantallazo de la consignación"); return; }
+    const f=document.getElementById("pg-comp").files[0] || borrador.get("pg-comp"); if(!f){ toast("Sube el pantallazo de la consignación"); return; }
     const btn=document.querySelector("#f-pago button.primary"); if(btn){ btn.disabled=true; btn.textContent="Enviando…"; }
     try {
       const comprobante = await reducirImagen(f);
       const d = await api("doc/pagos/"+uid(), {method:"PUT", body:{miembro:yo, tipo:val("pg-tipo"), periodo:val("pg-periodo"), monto, fecha:val("pg-fecha"), comprobante}});
+      limpiarBorrador(document.getElementById("f-pago"));
       toast(d.aviso==="enviado" ? "Pago enviado. Le llegó un correo a quien valida." : "Pago enviado para validación");
     } catch(e){ toast("No se pudo enviar: "+e.message); }
     await cargar(); });
@@ -1191,15 +1218,15 @@ async function onAct(ev){
   else if (a==="rol"){ const m=miembro(id), r=el.dataset.rol, set=new Set(m.roles||[]); el.checked?set.add(r):set.delete(r); await put("miembros", id, {...m, roles:[...set]}); }
   else if (a==="reset"){ try { await api("reiniciar-clave",{method:"POST", body:{id}}); toast("Clave reiniciada: creará una nueva al entrar"); } catch(e){ toast(e.message); } await cargar(); }
 }
-window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
+window.addEventListener("hashchange", ()=>{ limpiarBorrador(); render(); window.scrollTo(0,0); });
 
 /* ---------- Arranque ---------- */
 if ("serviceWorker" in navigator && !NATIVO && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(()=>{});
 window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); instalarEvt=e; render(); });
 bioIniciar().then(()=>{ render(); if (NATIVO && !token && BIO.local && BIO.ok) bioEntrar(); });
 cargar();
-setInterval(()=>{ if (!document.hidden && !document.querySelector("form :focus")) cargar(); }, 60000);
-document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) cargar(); });
+setInterval(()=>{ if (puedeRefrescar()) cargar(); }, 60000);
+document.addEventListener("visibilitychange", ()=>{ if (puedeRefrescar()) cargar(); });
 })();
 </script>
 </body>

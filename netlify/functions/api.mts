@@ -1,6 +1,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import nodemailer from "nodemailer";
+import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { confirmacion, enviar, recordatorio, reporte, conUsuraPublica, correoListo, type Fondo } from "../lib/correos.mts";
 
 /*
@@ -100,6 +101,31 @@ async function leerToken(req: Request): Promise<{ id: string; v: number } | null
     return null;
   }
 }
+
+/* ---------- Face ID / huella (passkeys WebAuthn) ----------
+  Cada dispositivo registra una llave (passkey) ligada al integrante. El reto que firma el
+  dispositivo va firmado por el servidor (HMAC) y se marca como usado, así no hace falta guardar sesión.
+  Las llaves viven en Blobs "cimiento-sistema/passkeys": { [credId]: { miembro, publicKey, counter, ... } }. */
+const sistema = () => getStore({ name: "cimiento-sistema", consistency: "strong" });
+type Llave = { miembro: string; publicKey: string; counter: number; transports?: any[]; creada: string; usada?: string; equipo?: string };
+async function leerLlaves(): Promise<Record<string, Llave>> {
+  return ((await sistema().get("passkeys", { type: "json" })) as Record<string, Llave>) || {};
+}
+const guardarLlaves = (l: Record<string, Llave>) => sistema().setJSON("passkeys", l);
+const RETO_MIN = 5;
+async function firmarReto(reto: string, tipo: string, miembro = "") {
+  const exp = Date.now() + RETO_MIN * 60000;
+  return { reto, exp, firma: await hmac(`reto:${tipo}:${reto}:${exp}:${miembro}`) };
+}
+async function validarReto(b: Doc, tipo: string, miembro = "") {
+  const { reto, exp, firma } = b || {};
+  if (!reto || !firma || !(Number(exp) > Date.now())) return false;
+  if (!igual(await hmac(`reto:${tipo}:${reto}:${exp}:${miembro}`), String(firma))) return false;
+  // Un reto solo sirve una vez.
+  const r = await sistema().set(`reto-usado/${String(reto).slice(0, 128)}`, String(exp), { onlyIfNew: true });
+  return r.modified !== false;
+}
+const rp = (url: URL) => ({ rpID: url.hostname, origin: url.origin });
 
 /* ---------- Utilidades ---------- */
 const publicoMiembro = (m: Doc) => {
@@ -366,6 +392,33 @@ export default async (req: Request, context: Context) => {
       return json({ ok: true });
     }
 
+    // Entrar con Face ID / huella: no hace falta elegir el nombre, la llave dice quién es.
+    if (ruta === "passkey-opciones" && req.method === "POST") {
+      const { rpID } = rp(url);
+      const op = await generateAuthenticationOptions({ rpID, userVerification: "required", timeout: 60000 });
+      return json({ opciones: op, ...(await firmarReto(op.challenge, "entrar")) });
+    }
+    if (ruta === "passkey-entrar" && req.method === "POST") {
+      const b = await leerBody();
+      if (!(await validarReto(b, "entrar"))) return error("El intento venció. Vuelve a intentarlo.", 401);
+      const llaves = await leerLlaves();
+      const llave = llaves[String(b.respuesta?.id || "")];
+      if (!llave) return error("Este dispositivo no tiene Face ID o huella activado en Cimiento. Entra con tu contraseña y actívalo en Mi parte.", 401);
+      const { rpID, origin } = rp(url);
+      const v = await verifyAuthenticationResponse({
+        response: b.respuesta, expectedChallenge: b.reto, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true,
+        credential: { id: b.respuesta.id, publicKey: new Uint8Array(Buffer.from(llave.publicKey, "base64url")), counter: llave.counter, transports: llave.transports },
+      }).catch(() => ({ verified: false }) as any);
+      if (!v.verified) return error("No pudimos verificar tu Face ID o huella.", 401);
+      const miembros = await leer("miembros");
+      const m = miembros[llave.miembro];
+      if (!m || !m.passHash) return error("Tu contraseña fue reiniciada. Entra con la nueva contraseña y vuelve a activar Face ID o huella.", 401);
+      llave.counter = v.authenticationInfo.newCounter;
+      llave.usada = new Date().toISOString();
+      await guardarLlaves(llaves);
+      return json({ token: await crearToken(llave.miembro, m.sesionV || 0), id: llave.miembro });
+    }
+
     // Desde aquí, todo requiere sesión.
     const yo = await usuarioActual(req);
     if (!yo) return error("Sesión vencida", 401);
@@ -390,6 +443,44 @@ export default async (req: Request, context: Context) => {
       const r = await comprobantes().getWithMetadata(id, { type: "arrayBuffer" });
       if (!r) return error("Sin comprobante", 404);
       return new Response(r.data as ArrayBuffer, { headers: { "content-type": String(r.metadata?.tipo || "image/jpeg"), "cache-control": "private, no-store" } });
+    }
+
+    // Activar Face ID / huella en este dispositivo (requiere haber entrado con contraseña).
+    if (ruta === "passkey-registro-opciones" && req.method === "POST") {
+      const { rpID } = rp(url);
+      const llaves = await leerLlaves();
+      const op = await generateRegistrationOptions({
+        rpName: "Cimiento", rpID, userName: String(yo.m.nombre || yo.id), userDisplayName: String(yo.m.nombre || yo.id),
+        userID: enc.encode(yo.id), attestationType: "none", timeout: 60000,
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        excludeCredentials: Object.entries(llaves).filter(([, l]) => l.miembro === yo.id).map(([id, l]) => ({ id, transports: l.transports })),
+      });
+      return json({ opciones: op, ...(await firmarReto(op.challenge, "registro", yo.id)) });
+    }
+    if (ruta === "passkey-registrar" && req.method === "POST") {
+      const b = await leerBody();
+      if (!(await validarReto(b, "registro", yo.id))) return error("El intento venció. Vuelve a intentarlo.", 401);
+      const { rpID, origin } = rp(url);
+      const v = await verifyRegistrationResponse({ response: b.respuesta, expectedChallenge: b.reto, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true })
+        .catch(() => ({ verified: false }) as any);
+      if (!v.verified || !v.registrationInfo) return error("No se pudo activar Face ID o huella en este dispositivo.", 400);
+      const c = v.registrationInfo.credential;
+      const llaves = await leerLlaves();
+      llaves[c.id] = { miembro: yo.id, publicKey: b64u(c.publicKey), counter: c.counter, transports: c.transports, creada: new Date().toISOString(), equipo: String(b.equipo || "").slice(0, 80) };
+      await guardarLlaves(llaves);
+      return json({ ok: true });
+    }
+    if (ruta === "passkeys" && req.method === "GET") {
+      const llaves = await leerLlaves();
+      return json(Object.entries(llaves).filter(([, l]) => l.miembro === yo.id).map(([id, l]) => ({ id, creada: l.creada, usada: l.usada || "", equipo: l.equipo || "" })));
+    }
+    if (ruta === "passkey-borrar" && req.method === "POST") {
+      const { id } = await leerBody();
+      const llaves = await leerLlaves();
+      if (!llaves[id] || llaves[id].miembro !== yo.id) return error("No existe", 404);
+      delete llaves[id];
+      await guardarLlaves(llaves);
+      return json({ ok: true });
     }
 
     if (ruta === "clave" && req.method === "POST") {
@@ -452,6 +543,10 @@ export default async (req: Request, context: Context) => {
       delete miembros[id].passHash;
       miembros[id].sesionV = (miembros[id].sesionV || 0) + 1;
       await escribir("miembros", miembros);
+      // Reiniciar la contraseña también apaga su Face ID / huella en todos los dispositivos.
+      const llaves = await leerLlaves();
+      for (const [k, l] of Object.entries(llaves)) if (l.miembro === id) delete llaves[k];
+      await guardarLlaves(llaves);
       return json({ ok: true });
     }
 

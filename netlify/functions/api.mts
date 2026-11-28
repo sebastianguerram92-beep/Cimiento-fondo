@@ -537,6 +537,31 @@ export default async (req: Request, context: Context) => {
       return json({ token: await crearToken(yo.id, v) });
     }
 
+    // Vuelve a mandar a quien valida el correo de un pago por validar (por ejemplo, si el primero falló).
+    // No crea otro registro: usa el mismo pago y su pantallazo.
+    if (ruta === "reenviar-aviso" && req.method === "POST") {
+      const { id } = await leerBody();
+      const pagos = await leer("pagos");
+      const pago = pagos[String(id || "")];
+      if (!pago || !idValido(String(id))) return error("No existe", 404);
+      if (pago.miembro !== yo.id && !tieneRol(yo.m, "gestor")) return error("Sin permiso", 403);
+      if (pago.estado !== "pendiente") return error("Ese pago ya no está por validar");
+      // Ponerse al día: un correo por todo el grupo, con el detalle de cada concepto.
+      const grupo = pago.grupo ? Object.entries(pagos).filter(([, p]) => p.grupo === pago.grupo && p.estado === "pendiente") : [[String(id), pago] as [string, Doc]];
+      const [idBase, base] = grupo[0];
+      const r = base.comprobante ? await comprobantes().getWithMetadata(idBase, { type: "arrayBuffer" }) : null;
+      const comp = r ? { bytes: new Uint8Array(r.data as ArrayBuffer), tipo: String(r.metadata?.tipo || "image/jpeg") } : null;
+      const total = grupo.reduce((t, [, p]) => t + Number(p.monto), 0);
+      const detalle = pago.grupo ? grupo.map(([, x]) => `• ${x.tipo === "interes" ? "Intereses de mora" : "Aporte de " + mesNombre(x.periodo)}: ${cop(x.monto)}`).join("\n") : "";
+      try {
+        if (!(await avisarPago(yo.miembros, idBase, { ...base, monto: total }, comp, detalle))) return error("No hay a quién avisar: falta el correo de quien valida o la configuración de Gmail", 400);
+      } catch (e: any) {
+        console.error("Reenviar aviso", e);
+        return error("No se pudo enviar el correo: " + (e?.message || e), 502);
+      }
+      return json({ ok: true });
+    }
+
     // Envía a Drive los comprobantes que aún no estén allá (por ejemplo, los subidos antes de conectar Drive).
     if (ruta === "drive-sincronizar" && req.method === "POST") {
       if (!tieneRol(yo.m, "admin")) return error("Solo el administrador", 403);
@@ -565,13 +590,17 @@ export default async (req: Request, context: Context) => {
       const obls = Object.values(f.obligaciones).sort((a: any, b: any) => a.vence.localeCompare(b.vence)) as Doc[];
       const prox = obls.find((o) => o.vence >= hoy), ult = [...obls].reverse().find((o) => o.vence < hoy);
       const dia = (d: string, n: number) => d.slice(0, 8) + String(n).padStart(2, "0");
+      const diaSiguiente = (d: string) => new Date(Date.parse(d + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
       const mio = (l: any[]) => l.find((x) => x.para[0] === yo.m.email) || l[0];
       // Para el ejemplo del recordatorio: los pagos reales, menos los del mes que se cobra (como si aún no hubieran pagado).
       const sinPagos = { ...f, pagos: Object.fromEntries(Object.entries(f.pagos).filter(([, p]) => !prox || p.periodo !== prox.periodo)) } as Fondo;
       const ejemplos = [
         prox && mio(recordatorio(sinPagos, dia(prox.vence, c.diaInicio), false)),
         prox && mio(recordatorio(sinPagos, dia(prox.vence, c.diaFin - 1), true)),
-        ult && reporte(f, dia(ult.vence, c.diaFin + 1)).find((x) => x.tipo === "reporte"),
+        // Reporte del mes que se está cobrando, tal como saldría el día siguiente a su vencimiento
+        // (antes usaba el día 6 del mes del último vencimiento, y con cuotas viejas que vencían a fin de mes
+        // terminaba mostrando un mes anterior, por ejemplo septiembre).
+        (prox || ult) && reporte(f, diaSiguiente((prox || ult)!.vence)).find((x) => x.tipo === "reporte"),
       ].filter(Boolean) as any[];
       let n = 0;
       for (const e of ejemplos) { await enviar({ ...e, para: [yo.m.email], asunto: "[Ejemplo] " + e.asunto }); n++; }

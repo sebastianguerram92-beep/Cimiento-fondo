@@ -592,7 +592,7 @@ function vistaAportes(){
     </section>
     <section class="card"><h2>Mis pagos registrados</h2>
       <div class="list">${mis.map(p=>`<div><span><strong>${p.tipo==="interes"?"Intereses":"Aporte"} · ${mesNombre(p.periodo)}</strong><br><span class="small muted">${fechaLarga(p.fecha)}${p.referencia?" · "+esc(p.referencia):""}</span></span>
-        <span style="text-align:right"><span class="num">${COP(p.monto)}</span><br>${p.comprobante?`<button class="btn small ghost" data-act="ver-comp" data-id="${p.id}" style="min-height:0;padding:2px 6px">Comprobante</button> `:""}${p.estado==="validado"?`<span class="pill ok">Validado</span>`:p.estado==="rechazado"?`<span class="pill bad">Rechazado</span>`:`<span class="pill warn">Por validar</span>`}</span></div>`).join("") || `<div class="muted">Aún no has registrado pagos.</div>`}</div>
+        <span style="text-align:right"><span class="num">${COP(p.monto)}</span><br>${p.comprobante?`<button class="btn small ghost" data-act="ver-comp" data-id="${p.id}" style="min-height:0;padding:2px 6px">Comprobante</button> `:""}${p.estado==="validado"?`<span class="pill ok">Validado</span>`:p.estado==="rechazado"?`<span class="pill bad">Rechazado</span>`:`<span class="pill warn">Por validar</span> <button class="btn small ghost" data-act="reenviar" data-id="${p.id}" style="min-height:0;padding:2px 6px">Reenviar aviso</button>`}</span></div>`).join("") || `<div class="muted">Aún no has registrado pagos.</div>`}</div>
     </section>
   </div>
   <section class="card"><h2>Calendario de aportes</h2><div class="tablebox"><table>
@@ -1210,6 +1210,7 @@ async function onAct(ev){
   else if (a==="instalar-no"){ ls.set("cim-instalar-no","1"); render(); }
   else if (a==="cargar-datos"){ const f=document.getElementById("carga-archivo").files[0]; if(!f){ toast("Elige el archivo"); return; } try { const body=JSON.parse(await f.text()); const d=await api("importar",{method:"POST", body}); loginMsg=""; toast("Datos cargados: "+(d.hechos.miembros||0)+" integrantes"); await cargar(); } catch(e){ loginMsg="No se pudo cargar: "+e.message; render(); } }
   else if (a==="ver-comp"){ verComprobante(id); }
+  else if (a==="reenviar"){ el.disabled=true; try { await api("reenviar-aviso",{method:"POST", body:{id}}); toast("Listo: le volvimos a mandar el correo a quien valida"); } catch(e){ toast(e.message); } el.disabled=false; }
   else if (a==="email"){ const v=(document.getElementById("em-"+id)||{}).value||""; await put("miembros", id, {...miembro(id), email:v.trim()}); toast("Correo guardado"); }
   else if (a==="correos-prueba"){ try { const d=await api("correos-prueba",{method:"POST"}); toast(`Te enviamos ${d.enviados} correos de ejemplo a ${d.a}`); } catch(e){ toast(e.message); } }
   else if (a==="respaldo"){ try { const d=await api("exportar"); const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})); const l=document.createElement("a"); l.href=url; l.download="cimiento-respaldo-"+hoy()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); } catch(e){ toast(e.message); } }

@@ -585,7 +585,7 @@ function vistaAportes(){
           <div class="field"><label for="pg-monto">Monto (COP)</label><input id="pg-monto" inputmode="numeric" value="${sugerida?Math.round(sugerida.falta):""}" required></div>
           <div class="field"><label for="pg-fecha">Fecha de la transferencia</label><input id="pg-fecha" type="date" value="${hoy()}" required></div>
         </div>
-        <div class="field"><label for="pg-comp">Pantallazo de la consignación</label><input id="pg-comp" type="file" accept="image/*" required><span class="small muted">${cfg().cuentaAportes?"Consigna a: "+esc(cfg().cuentaAportes)+". ":""}Quien valida los pagos recibe un correo con el pantallazo.</span></div>
+        <div class="field"><label for="pg-comp">Pantallazo de la consignación</label><input id="pg-comp" type="file" accept="image/*" required><span class="small muted">${cfg().cuentaAportes?"Consigna a: "+esc(cfg().cuentaAportes)+". ":""}Quien valida los pagos recibe un correo con el pantallazo y a ti te llega un acuse de recibo.</span></div>
         <button class="btn primary">Enviar para validación</button>
         <span class="small muted">El gestor lo valida contra el extracto y tus cuotas se asignan al validarlo (cl. 12.4).</span>
       </form>` : `<p class="muted">La gestión todavía no ha publicado el calendario de aportes.</p>`}
@@ -1016,6 +1016,7 @@ const APP = NATIVO || (window.matchMedia && matchMedia("(display-mode: standalon
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/.test(navigator.userAgent);
 const BIO_NOMBRE = IOS ? "Face ID" : ANDROID ? "huella" : "huella o Face ID";
+const BIO_ACT = BIO_NOMBRE === "huella" ? "activada" : "activado", BIO_MAYUS = BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1);
 const BIO_SERVIDOR = "cimiento-fondo.netlify.app";
 const ICON_BIO = `<svg width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>`;
 const BIO = { ok:false, local:null };
@@ -1080,9 +1081,9 @@ async function bioActivar(pass){
       await api("passkey-registrar", { method:"POST", body:{ reto:o.reto, exp:o.exp, firma:o.firma, respuesta, equipo } });
       bioGuardar({ id:yo, nombre:m.nombre, cred:cred.id });
     }
-    toast(BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)+" activado en este dispositivo"); render();
+    toast(BIO_MAYUS+" "+BIO_ACT+" en este dispositivo"); render();
   } catch(e){
-    if (e && e.name === "InvalidStateError"){ bioGuardar({ id:yo, nombre:m.nombre }); toast("Este dispositivo ya tenía "+BIO_NOMBRE+" activado"); render(); return; }
+    if (e && e.name === "InvalidStateError"){ bioGuardar({ id:yo, nombre:m.nombre }); toast("Este dispositivo ya tenía "+BIO_NOMBRE+" "+BIO_ACT); render(); return; }
     if (e && (e.name === "NotAllowedError" || e.name === "AbortError" || /cancel/i.test(e.message||""))) return;
     toast(e.message || "No se pudo activar "+BIO_NOMBRE);
   }
@@ -1092,13 +1093,13 @@ async function bioQuitar(){
     if (NATIVO) await NB().deleteCredentials({ server:BIO_SERVIDOR });
     else if (BIO.local && BIO.local.cred) await api("passkey-borrar", { method:"POST", body:{ id:BIO.local.cred } }).catch(()=>{});
   } catch(e){}
-  bioGuardar(null); toast(BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)+" desactivado en este dispositivo"); render();
+  bioGuardar(null); toast(BIO_MAYUS+" des"+BIO_ACT+" en este dispositivo"); render();
 }
 function bioCard(){
   if (!BIO.ok) return "";
   const activo = BIO.local && BIO.local.id === yo;
   if (activo) return `<section class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
-    <div style="display:flex;gap:10px;align-items:center">${ICON_BIO}<div><strong>${BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)} activado</strong><div class="small muted">En este dispositivo entras sin escribir la contraseña.</div></div></div>
+    <div style="display:flex;gap:10px;align-items:center">${ICON_BIO}<div><strong>${BIO_MAYUS} ${BIO_ACT}</strong><div class="small muted">En este dispositivo entras sin escribir la contraseña.</div></div></div>
     <button class="btn ghost small" data-act="bio-quitar">Desactivar</button></section>`;
   if (ls.get("cim-bio-no")) return "";
   const pideClave = NATIVO && !(claveSesion && claveSesion.id === yo);
@@ -1119,13 +1120,15 @@ function instalarCard(){
 
 /* ---------- Eventos ---------- */
 const val = id => (document.getElementById(id)||{}).value;
+const avisoPago = a => a==="enviado" ? "Pago enviado. Le llegó un correo a quien valida." : a==="fallo" ? "Pago enviado, pero no se pudo mandar el correo a quien valida. Avísale tú." : "Pago enviado para validación";
 const numVal = id => Number(String(val(id)||"").replace(/[^\d.,-]/g,"").replace(/\./g,"").replace(",","."));
 function bind(){
   document.querySelectorAll("[data-act]").forEach(el=>{
     const ev = el.type==="checkbox" ? "change" : "click";
     el.addEventListener(ev, onAct);
   });
-  const on = (id, fn) => { const f=document.getElementById(id); if(f) f.addEventListener("submit", async ev=>{ ev.preventDefault(); try { await fn(); } finally { limpiarBorrador(f); } }); };
+  // Los formularios de pago limpian su borrador solo si el envío salió bien (si falla, la foto elegida se conserva).
+  const on = (id, fn, conservar) => { const f=document.getElementById(id); if(f) f.addEventListener("submit", async ev=>{ ev.preventDefault(); try { await fn(); } finally { if(!conservar) limpiarBorrador(f); } }); };
   on("f-login", async()=>{ try { const pass=val("lg-pass"); const d = await api("entrar",{method:"POST", body:{id:loginSel, pass}}); claveSesion={id:d.id, pass}; await bioRefrescarClave(d.id, pass); token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); } catch(e){ loginMsg=e.message; render(); } });
   on("f-crear", async()=>{ if(val("cp-1")!==val("cp-2")){ loginMsg="Las dos contraseñas no coinciden."; render(); return; } try { const d = await api("crear-clave",{method:"POST", body:{id:loginSel, pass:val("cp-1"), codigo:val("cp-cod")}}); claveSesion={id:d.id, pass:val("cp-1")}; token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); toast("Contraseña creada"); } catch(e){ loginMsg=e.message; render(); } });
   on("f-pago", async()=>{ const monto=numVal("pg-monto"); if(!(monto>0)){ toast("Escribe un monto válido"); return; }
@@ -1135,20 +1138,21 @@ function bind(){
       const comprobante = await reducirImagen(f);
       const d = await api("doc/pagos/"+uid(), {method:"PUT", body:{miembro:yo, tipo:val("pg-tipo"), periodo:val("pg-periodo"), monto, fecha:val("pg-fecha"), comprobante}});
       limpiarBorrador(document.getElementById("f-pago"));
-      toast(d.aviso==="enviado" ? "Pago enviado. Le llegó un correo a quien valida." : "Pago enviado para validación");
+      toast(avisoPago(d.aviso));
     } catch(e){ toast("No se pudo enviar: "+e.message); }
-    await cargar(); });
+    await cargar(); }, true);
   on("f-aldia", async()=>{
     const d = deudaAlDia(estadoMiembro(yo)); if(!(d.total>0)) return;
-    const f=document.getElementById("ad-comp").files[0]; if(!f){ toast("Sube el pantallazo de la consignación"); return; }
+    const f=document.getElementById("ad-comp").files[0] || borrador.get("ad-comp"); if(!f){ toast("Sube el pantallazo de la consignación"); return; }
     const btn=document.querySelector("#f-aldia button.primary"); if(btn){ btn.disabled=true; btn.textContent="Enviando…"; }
     try {
       const comprobante = await reducirImagen(f);
       const partes = [...d.cuotas.map(x=>({tipo:"aporte", periodo:x.periodo, monto:x.monto})), ...(d.intereses>0?[{tipo:"interes", periodo:(d.cuotas[0]||estadoMiembro(yo).vencidas[0]||{periodo:hoy().slice(0,7)}).periodo, monto:d.intereses}]:[])];
       const r = await api("doc/pagos/"+uid(), {method:"PUT", body:{miembro:yo, monto:d.total, fecha:val("ad-fecha"), partes, comprobante}});
-      toast(r.aviso==="enviado" ? "Pago enviado. Le llegó un correo a quien valida." : "Pago enviado para validación");
+      limpiarBorrador(document.getElementById("f-aldia"));
+      toast(avisoPago(r.aviso));
     } catch(e){ toast("No se pudo enviar: "+e.message); if(btn){ btn.disabled=false; btn.textContent="Registrar pago de "+COP(d.total); } }
-    await cargar(); });
+    await cargar(); }, true);
   on("f-obl", async()=>{ const p=val("ob-periodo"), monto=numVal("ob-monto"); if(!p||!(monto>0)){ toast("Escribe el mes y la cuota"); return; }
     const meses = [p, ...(document.getElementById("ob-adelante").checked ? Object.keys(S.obligaciones).filter(k=>k>p) : [])];
     try { for (const k of meses){ const prev=S.obligaciones[k]||{}; const {nota, ...resto}=prev; await api("doc/obligaciones/"+k,{method:"PUT", body:{...resto, periodo:k, monto, vence: prev.vence || (sigMes(k)+"-"+String(cfg().diaFin).padStart(2,"0"))}}); } toast(meses.length>1?`Cuota guardada en ${meses.length} meses`:"Cuota de "+mesNombre(p)+" guardada"); } catch(e){ toast("No se pudo guardar: "+e.message); }
@@ -1218,7 +1222,7 @@ async function onAct(ev){
   else if (a==="rol"){ const m=miembro(id), r=el.dataset.rol, set=new Set(m.roles||[]); el.checked?set.add(r):set.delete(r); await put("miembros", id, {...m, roles:[...set]}); }
   else if (a==="reset"){ try { await api("reiniciar-clave",{method:"POST", body:{id}}); toast("Clave reiniciada: creará una nueva al entrar"); } catch(e){ toast(e.message); } await cargar(); }
 }
-window.addEventListener("hashchange", ()=>{ limpiarBorrador(); render(); window.scrollTo(0,0); });
+window.addEventListener("hashchange", ()=>{ limpiarBorrador(); render(); window.scrollTo(0,0); if (token && puedeRefrescar()) cargar(); });
 
 /* ---------- Arranque ---------- */
 if ("serviceWorker" in navigator && !NATIVO && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(()=>{});

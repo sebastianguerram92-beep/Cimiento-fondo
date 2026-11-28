@@ -6,6 +6,13 @@
 <title>Cimiento</title>
 <meta name="description" content="Estado del fondo Cimiento: aportes, mora, inversiones e integrantes.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1F5F4A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cimiento">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -114,6 +121,10 @@ a.btn{text-decoration:none}
 .btnlink{white-space:nowrap}
 .login{min-height:100%;display:flex;align-items:center;justify-content:center;padding-block:32px}
 .login .card{width:100%;max-width:440px}
+.bio-btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-size:16px}
+.bio-btn svg{flex:none}
+.sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.sep::before,.sep::after{content:"";flex:1;border-top:1px solid var(--line)}
 .members{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .members button{min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left;padding:8px 12px;font-size:14px}
 .members button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
@@ -333,6 +344,8 @@ function render(){
   const logueado = !!(yo && miembro(yo));
   let r = ruta();
   if (!logueado && !["inicio","entrar"].includes(r)) r = "inicio";
+  // En la app instalada (o empaquetada) lo primero es iniciar sesión.
+  if (!logueado && APP) r = "entrar";
   if (logueado && r === "entrar") r = "mi";
   if (r === "gestion" && !verGestion()) r = "inicio";
   const tabs = [["inicio","Inicio"]];
@@ -342,7 +355,7 @@ function render(){
   const sim = ss.get("cim-fecha-sim");
   const quien = logueado
     ? `<div class="who"><span class="name small muted">${esc(m.nombre)}</span><span class="avatar">${esc(iniciales(m.nombre))}</span><button class="btn ghost small" data-act="salir">Salir</button></div>`
-    : (r==="entrar" ? `<a class="btn ghost small btnlink" href="#inicio">Volver al inicio</a>` : `<a class="btn primary small btnlink" href="#entrar">Iniciar sesión</a>`);
+    : (r==="entrar" ? (APP ? "" : `<a class="btn ghost small btnlink" href="#inicio">Volver al inicio</a>`) : `<a class="btn primary small btnlink" href="#entrar">Iniciar sesión</a>`);
   app.innerHTML = `
   <header class="top"><div class="wrap">
     <a class="logo" href="#inicio">${LOGO(28)}cimiento</a>
@@ -387,6 +400,8 @@ function vistaLogin(){
   const sel = loginSel && miembro(loginSel);
   return `<div class="wrap login"><div class="card" style="gap:16px">
     <div><h1>Iniciar sesión</h1><p class="muted small" style="margin:4px 0 0">Entra para ver tu parte y registrar tus pagos.</p></div>
+    ${BIO.local && BIO.ok ? `<button type="button" class="btn primary bio-btn" data-act="bio-entrar">${ICON_BIO}Entrar con ${BIO_NOMBRE}</button>
+      <div class="sep">o con tu contraseña</div>` : ""}
     <div class="field"><span style="font-size:13px;font-weight:600">¿Quién eres?</span>
       <div class="members">${ms.map(([id,m])=>`<button type="button" data-act="pick" data-id="${id}" aria-pressed="${id===loginSel}">${esc(m.nombre)}</button>`).join("")}</div></div>
     ${sel ? (sel.tienePass ? `
@@ -420,6 +435,7 @@ function vistaInicio(){
   return `<div class="stack">
     <div class="row"><h1>Hola, ${esc(m.nombre.split(" ")[0])}</h1>${chipEstado(e)}</div>
     ${alerta}
+    ${bioCard()}
     <div class="grid2">
       <section class="card hero">
         <span class="muted small">Valor de tu parte hoy</span>
@@ -643,6 +659,7 @@ function vistaGeneral(){
       <div class="row small"><span><span style="display:inline-block;width:18px;height:3px;background:var(--brand);vertical-align:middle"></span> Aportes acumulados</span><span><span style="display:inline-block;width:18px;border-top:2px dashed var(--muted);vertical-align:middle"></span> Saldo proyectado</span></div>
       ${grafico()}
     </section>
+    ${instalarCard()}
     ${!yo?`<section class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><strong>¿Eres integrante?</strong><div class="small muted">Inicia sesión para ver tu parte, tus intereses y registrar pagos.</div></div><a class="btn primary" href="#entrar">Iniciar sesión</a></section>`:""}
   </div>`;
 }
@@ -778,6 +795,117 @@ async function verComprobante(id){
   } catch(e){ toast("No se pudo abrir el comprobante"); }
 }
 
+/* ---------- App instalada y Face ID / huella ----------
+  Web y app usan el mismo servidor y los mismos datos: la app es esta misma página.
+  - En el navegador o la app instalada (PWA): passkeys (WebAuthn). El servidor guarda la llave pública.
+  - En la app de las tiendas (Capacitor): el plugin NativeBiometric guarda usuario y contraseña en el
+    llavero del teléfono y los entrega solo después de Face ID o huella. */
+const NATIVO = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const APP = NATIVO || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(navigator.userAgent);
+const BIO_NOMBRE = IOS ? "Face ID" : ANDROID ? "huella" : "huella o Face ID";
+const BIO_SERVIDOR = "cimiento-fondo.netlify.app";
+const ICON_BIO = `<svg width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>`;
+const BIO = { ok:false, local:null };
+let claveSesion = null, instalarEvt = null;
+const NB = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NativeBiometric;
+const b2u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const u2b = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")), c=>c.charCodeAt(0));
+function bioLeer(){ try { BIO.local = JSON.parse(ls.get("cim-bio")||"null"); } catch(e){ BIO.local = null; } }
+function bioGuardar(v){ ls.set("cim-bio", v ? JSON.stringify(v) : null); BIO.local = v; }
+async function bioIniciar(){
+  bioLeer();
+  try {
+    if (NATIVO) BIO.ok = !!(NB() && (await NB().isAvailable()).isAvailable);
+    else BIO.ok = !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+  } catch(e){ BIO.ok = false; }
+}
+async function entrarCon(d){ token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); }
+async function bioEntrar(){
+  try {
+    if (NATIVO){
+      await NB().verifyIdentity({ reason:"Entrar a Cimiento", title:"Entrar a Cimiento", subtitle:"", description:"", negativeButtonText:"Usar contraseña" });
+      const c = await NB().getCredentials({ server: BIO_SERVIDOR });
+      claveSesion = { id:c.username, pass:c.password };
+      return entrarCon(await api("entrar", { method:"POST", body:{ id:c.username, pass:c.password } }));
+    }
+    const o = await api("passkey-opciones", { method:"POST" });
+    const cred = await navigator.credentials.get({ publicKey: { challenge:u2b(o.opciones.challenge), rpId:o.opciones.rpId, timeout:o.opciones.timeout, userVerification:"required",
+      allowCredentials: BIO.local && BIO.local.cred ? [{ type:"public-key", id:u2b(BIO.local.cred) }] : [] } });
+    const r = cred.response;
+    const respuesta = { id:cred.id, rawId:b2u(cred.rawId), type:cred.type, authenticatorAttachment:cred.authenticatorAttachment||undefined, clientExtensionResults:cred.getClientExtensionResults(),
+      response:{ clientDataJSON:b2u(r.clientDataJSON), authenticatorData:b2u(r.authenticatorData), signature:b2u(r.signature), userHandle:r.userHandle?b2u(r.userHandle):undefined } };
+    await entrarCon(await api("passkey-entrar", { method:"POST", body:{ reto:o.reto, exp:o.exp, firma:o.firma, respuesta } }));
+  } catch(e){
+    if (e && (e.name === "NotAllowedError" || e.name === "AbortError" || /cancel/i.test(e.message||""))) return; // la persona canceló
+    loginMsg = e.message || "No se pudo entrar con " + BIO_NOMBRE; render();
+  }
+}
+// Si cambió la contraseña, la app nativa actualiza la que tiene guardada en el llavero.
+async function bioRefrescarClave(id, pass){
+  if (!NATIVO || !BIO.local || BIO.local.id !== id) return;
+  try { await NB().setCredentials({ username:id, password:pass, server:BIO_SERVIDOR }); } catch(e){}
+}
+async function bioActivar(pass){
+  const m = miembro(yo);
+  try {
+    if (NATIVO){
+      pass = pass || (claveSesion && claveSesion.id === yo ? claveSesion.pass : "");
+      if (!pass){ toast("Escribe tu contraseña"); return; }
+      await api("entrar", { method:"POST", body:{ id:yo, pass } }); // confirma que la contraseña es correcta
+      await NB().verifyIdentity({ reason:"Activar "+BIO_NOMBRE, title:"Activar "+BIO_NOMBRE, negativeButtonText:"Cancelar" });
+      await NB().setCredentials({ username:yo, password:pass, server:BIO_SERVIDOR });
+      bioGuardar({ id:yo, nombre:m.nombre });
+    } else {
+      const o = await api("passkey-registro-opciones", { method:"POST" });
+      const op = o.opciones;
+      const cred = await navigator.credentials.create({ publicKey: { ...op, challenge:u2b(op.challenge), user:{ ...op.user, id:u2b(op.user.id) },
+        excludeCredentials:(op.excludeCredentials||[]).map(c=>({ ...c, id:u2b(c.id) })) } });
+      const r = cred.response;
+      const respuesta = { id:cred.id, rawId:b2u(cred.rawId), type:cred.type, authenticatorAttachment:cred.authenticatorAttachment||undefined, clientExtensionResults:cred.getClientExtensionResults(),
+        response:{ clientDataJSON:b2u(r.clientDataJSON), attestationObject:b2u(r.attestationObject), transports:r.getTransports?r.getTransports():[] } };
+      const equipo = IOS ? "iPhone o iPad" : ANDROID ? "Android" : "Computador";
+      await api("passkey-registrar", { method:"POST", body:{ reto:o.reto, exp:o.exp, firma:o.firma, respuesta, equipo } });
+      bioGuardar({ id:yo, nombre:m.nombre, cred:cred.id });
+    }
+    toast(BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)+" activado en este dispositivo"); render();
+  } catch(e){
+    if (e && e.name === "InvalidStateError"){ bioGuardar({ id:yo, nombre:m.nombre }); toast("Este dispositivo ya tenía "+BIO_NOMBRE+" activado"); render(); return; }
+    if (e && (e.name === "NotAllowedError" || e.name === "AbortError" || /cancel/i.test(e.message||""))) return;
+    toast(e.message || "No se pudo activar "+BIO_NOMBRE);
+  }
+}
+async function bioQuitar(){
+  try {
+    if (NATIVO) await NB().deleteCredentials({ server:BIO_SERVIDOR });
+    else if (BIO.local && BIO.local.cred) await api("passkey-borrar", { method:"POST", body:{ id:BIO.local.cred } }).catch(()=>{});
+  } catch(e){}
+  bioGuardar(null); toast(BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)+" desactivado en este dispositivo"); render();
+}
+function bioCard(){
+  if (!BIO.ok) return "";
+  const activo = BIO.local && BIO.local.id === yo;
+  if (activo) return `<section class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div style="display:flex;gap:10px;align-items:center">${ICON_BIO}<div><strong>${BIO_NOMBRE.charAt(0).toUpperCase()+BIO_NOMBRE.slice(1)} activado</strong><div class="small muted">En este dispositivo entras sin escribir la contraseña.</div></div></div>
+    <button class="btn ghost small" data-act="bio-quitar">Desactivar</button></section>`;
+  if (ls.get("cim-bio-no")) return "";
+  const pideClave = NATIVO && !(claveSesion && claveSesion.id === yo);
+  return `<section class="card" style="gap:12px">
+    <div style="display:flex;gap:10px;align-items:center">${ICON_BIO}<div><strong>Entra más rápido con ${BIO_NOMBRE}</strong><div class="small muted">Actívalo en este dispositivo y la próxima vez no tendrás que escribir la contraseña.</div></div></div>
+    ${pideClave ? `<form id="f-bio" style="display:flex;gap:8px;flex-wrap:wrap"><input id="bio-pass" type="password" autocomplete="current-password" placeholder="Tu contraseña" required style="flex:1;min-width:160px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--surface)"><button class="btn primary">Activar</button></form>`
+      : `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="bio-activar">Activar ${BIO_NOMBRE}</button><button class="btn ghost" data-act="bio-no">Ahora no</button></div>`}
+  </section>`;
+}
+function instalarCard(){
+  if (APP || ls.get("cim-instalar-no")) return "";
+  const iosSafari = IOS && !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  if (!instalarEvt && !iosSafari) return "";
+  return `<section class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+    <div><strong>Instala Cimiento en tu celular</strong><div class="small muted">${instalarEvt ? "Queda como una app en tu pantalla de inicio y entras con huella o Face ID." : "En Safari toca Compartir y luego “Agregar a inicio”. Queda como una app y entras con Face ID."}</div></div>
+    <div style="display:flex;gap:8px">${instalarEvt?`<button class="btn primary" data-act="instalar">Instalar</button>`:""}<button class="btn ghost small" data-act="instalar-no">Ahora no</button></div></section>`;
+}
+
 /* ---------- Eventos ---------- */
 const val = id => (document.getElementById(id)||{}).value;
 const numVal = id => Number(String(val(id)||"").replace(/[^\d.,-]/g,"").replace(/\./g,"").replace(",","."));
@@ -787,8 +915,8 @@ function bind(){
     el.addEventListener(ev, onAct);
   });
   const on = (id, fn) => { const f=document.getElementById(id); if(f) f.addEventListener("submit", ev=>{ ev.preventDefault(); fn(); }); };
-  on("f-login", async()=>{ try { const d = await api("entrar",{method:"POST", body:{id:loginSel, pass:val("lg-pass")}}); token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); } catch(e){ loginMsg=e.message; render(); } });
-  on("f-crear", async()=>{ if(val("cp-1")!==val("cp-2")){ loginMsg="Las dos contraseñas no coinciden."; render(); return; } try { const d = await api("crear-clave",{method:"POST", body:{id:loginSel, pass:val("cp-1"), codigo:val("cp-cod")}}); token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); toast("Contraseña creada"); } catch(e){ loginMsg=e.message; render(); } });
+  on("f-login", async()=>{ try { const pass=val("lg-pass"); const d = await api("entrar",{method:"POST", body:{id:loginSel, pass}}); claveSesion={id:d.id, pass}; await bioRefrescarClave(d.id, pass); token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); } catch(e){ loginMsg=e.message; render(); } });
+  on("f-crear", async()=>{ if(val("cp-1")!==val("cp-2")){ loginMsg="Las dos contraseñas no coinciden."; render(); return; } try { const d = await api("crear-clave",{method:"POST", body:{id:loginSel, pass:val("cp-1"), codigo:val("cp-cod")}}); claveSesion={id:d.id, pass:val("cp-1")}; token=d.token; ls.set(TKEY,token); loginMsg=""; location.hash="#mi"; await cargar(); toast("Contraseña creada"); } catch(e){ loginMsg=e.message; render(); } });
   on("f-pago", async()=>{ const monto=numVal("pg-monto"); if(!(monto>0)){ toast("Escribe un monto válido"); return; }
     const f=document.getElementById("pg-comp").files[0]; if(!f){ toast("Sube el pantallazo de la consignación"); return; }
     const btn=document.querySelector("#f-pago button.primary"); if(btn){ btn.disabled=true; btn.textContent="Enviando…"; }
@@ -851,12 +979,19 @@ function bind(){
     await cargar();
     toast(`Guardé ${hechos.length-err} correo${hechos.length-err===1?"":"s"}`+(sinMatch.length?`. Sin nombre reconocido: ${sinMatch.join(", ")}`:"")+(err?`. Fallaron ${err}`:""));
   });
+  on("f-bio", ()=>bioActivar(val("bio-pass")));
   on("f-sim", ()=>{ const d=val("sm-fecha"); ss.set("cim-fecha-sim", d && d!==hoyReal() ? d : null); render(); toast("Fecha de prueba aplicada"); });
 }
 async function onAct(ev){
   const el = ev.currentTarget, a = el.dataset.act, id = el.dataset.id;
   if (a==="pick"){ loginSel=id; loginMsg=""; render(); const f=document.getElementById("lg-pass")||document.getElementById("cp-1"); if(f) f.focus(); }
-  else if (a==="salir"){ salir(); loginSel=null; location.hash="#inicio"; await cargar(); }
+  else if (a==="salir"){ salir(); claveSesion=null; loginSel=null; location.hash=APP?"#entrar":"#inicio"; await cargar(); }
+  else if (a==="bio-entrar"){ await bioEntrar(); }
+  else if (a==="bio-activar"){ await bioActivar(); }
+  else if (a==="bio-quitar"){ await bioQuitar(); }
+  else if (a==="bio-no"){ ls.set("cim-bio-no","1"); render(); }
+  else if (a==="instalar"){ if (instalarEvt){ instalarEvt.prompt(); try { await instalarEvt.userChoice; } catch(e){} instalarEvt=null; render(); } }
+  else if (a==="instalar-no"){ ls.set("cim-instalar-no","1"); render(); }
   else if (a==="cargar-datos"){ const f=document.getElementById("carga-archivo").files[0]; if(!f){ toast("Elige el archivo"); return; } try { const body=JSON.parse(await f.text()); const d=await api("importar",{method:"POST", body}); loginMsg=""; toast("Datos cargados: "+(d.hechos.miembros||0)+" integrantes"); await cargar(); } catch(e){ loginMsg="No se pudo cargar: "+e.message; render(); } }
   else if (a==="ver-comp"){ verComprobante(id); }
   else if (a==="email"){ const v=(document.getElementById("em-"+id)||{}).value||""; await put("miembros", id, {...miembro(id), email:v.trim()}); toast("Correo guardado"); }
@@ -873,6 +1008,9 @@ async function onAct(ev){
 window.addEventListener("hashchange", ()=>{ render(); window.scrollTo(0,0); });
 
 /* ---------- Arranque ---------- */
+if ("serviceWorker" in navigator && !NATIVO && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(()=>{});
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); instalarEvt=e; render(); });
+bioIniciar().then(()=>{ render(); if (NATIVO && !token && BIO.local && BIO.ok) bioEntrar(); });
 cargar();
 setInterval(()=>{ if (!document.hidden && !document.querySelector("form :focus")) cargar(); }, 60000);
 document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) cargar(); });

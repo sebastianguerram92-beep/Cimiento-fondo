@@ -4,6 +4,12 @@ Plataforma del fondo: tablero público del estado del fondo y perfil privado de 
 
 - `public/index.html`: la aplicación (sin build).
 - `netlify/functions/api.mts`: API sobre Netlify Blobs (store `cimiento`).
+- `public/manifest.webmanifest` y `public/sw.js`: la web se puede instalar como app (PWA). Instalada, abre en el inicio de sesión.
+- `movil/`: la misma app empaquetada para Android e iOS con Capacitor (ver `movil/README.md`).
+
+## Inicio de sesión
+
+Contraseña (con el código del grupo la primera vez) o Face ID / huella. En la web y la PWA, Face ID / huella usa passkeys: la llave pública queda en Blobs (`cimiento-sistema/passkeys`). En la app de las tiendas se usa la biometría nativa del teléfono. Reiniciar la contraseña de alguien también le apaga Face ID / huella.
 
 ## Datos
 

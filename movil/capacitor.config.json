@@ -1,0 +1,12 @@
+{
+  "appId": "co.cimiento.fondo",
+  "appName": "Cimiento",
+  "webDir": "www",
+  "server": {
+    "url": "https://cimiento-fondo.netlify.app",
+    "cleartext": false,
+    "allowNavigation": ["cimiento-fondo.netlify.app"]
+  },
+  "ios": { "contentInset": "never", "backgroundColor": "#F5F6F3" },
+  "android": { "backgroundColor": "#F5F6F3" }
+}

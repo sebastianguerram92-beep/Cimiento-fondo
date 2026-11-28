@@ -1,0 +1,21 @@
+{
+  "name": "cimiento-movil",
+  "private": true,
+  "description": "App de Cimiento para Android e iOS (Capacitor). Abre el mismo sitio que la web, así todo queda sincronizado.",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios",
+    "iconos": "capacitor-assets generate --assetPath recursos --iconBackgroundColor '#1F5F4A' --splashBackgroundColor '#F5F6F3'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capgo/capacitor-native-biometric": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0"
+  }
+}

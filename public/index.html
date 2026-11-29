@@ -301,9 +301,15 @@ function totalesFondo(){
   const c = cfg();
   let aportado = 0;
   Object.values(S.pagos).forEach(p=>{ if(p.estado==="validado" && (p.tipo||"aporte")==="aporte") aportado += Number(p.monto); });
+  // El saldo manual (extracto con rentabilidad, a la fecha de corte) más cada pago validado
+  // consignado después del corte (aportes e intereses de mora). Al actualizar el saldo con una
+  // fecha de corte nueva, los pagos hasta esa fecha dejan de sumarse: ya vienen en el extracto.
+  let sumado = 0, nSumados = 0;
+  if (c.saldo>0) Object.values(S.pagos).forEach(p=>{ if(p.estado==="validado" && (p.fecha||"") > (c.saldoFecha||"")){ sumado += Number(p.monto)||0; nSumados++; } });
+  const saldo = c.saldo>0 ? Number(c.saldo) + sumado : 0;
   const cuotas = aportado / c.valorNominal;
-  const valorCuota = cuotas>0 && c.saldo>0 ? c.saldo / cuotas : c.valorNominal;
-  return { aportado, cuotas, valorCuota, saldo:c.saldo, ganancia:c.saldo>0 ? c.saldo-aportado : 0 };
+  const valorCuota = cuotas>0 && saldo>0 ? saldo / cuotas : c.valorNominal;
+  return { aportado, cuotas, valorCuota, saldo, saldoManual:Number(c.saldo)||0, sumado, nSumados, ganancia:saldo>0 ? saldo-aportado : 0 };
 }
 function estadoMiembro(mid){
   const c = cfg(), h = hoy(), T = totalesFondo();
@@ -677,8 +683,8 @@ function vistaGeneral(){
   const enMora = est.filter(x=>x.e.meses>0 || x.e.interesPendiente>0);
   const vencido = enMora.reduce((s,x)=>s+x.e.pendiente,0), intereses = enMora.reduce((s,x)=>s+x.e.interesPendiente,0);
   const pos = posiciones();
-  const altValor = pos.length ? pos.filter(x=>x.tipo==="alternativa").reduce((t,x)=>t+(x.valor!=null?Number(x.valor):(c.saldo||0)*Number(x.pct||0)/100),0) : (c.invertidoAlternativas||0);
-  const alt = c.saldo>0 ? altValor/c.saldo*100 : 0;
+  const altValor = pos.length ? pos.filter(x=>x.tipo==="alternativa").reduce((t,x)=>t+(x.valor!=null?Number(x.valor):(T.saldo||0)*Number(x.pct||0)/100),0) : (c.invertidoAlternativas||0);
+  const alt = T.saldo>0 ? altValor/T.saldo*100 : 0;
   const metaPct = c.meta>0 ? Math.min(100, (T.saldo||T.aportado)/c.meta*100) : 0;
   const proy = proyeccion(), last = proy[proy.length-1];
   const co = cobroActual();
@@ -696,7 +702,7 @@ function vistaGeneral(){
       <span class="small muted">Desde el ${fechaLarga(sumDia(co.vence))} corre la mora a la tasa de usura.</span>`;
   }
   return `<div class="stack">
-    <div class="row"><div><h1>Estado del fondo</h1><div class="small muted">Saldo con corte al ${fechaLarga(c.saldoFecha)} · ${n} integrantes</div></div>
+    <div class="row"><div><h1>Estado del fondo</h1><div class="small muted">Saldo con corte al ${fechaLarga(c.saldoFecha)}${T.sumado?` más ${COP(T.sumado)} en pagos validados después`:""} · ${n} integrantes</div></div>
       <span class="pill ${alDia===n?"ok":"bad"}">${alDia} de ${n} al día</span></div>
     <div class="kpis">
       <div class="card hero kpi"><span class="lbl muted">Valor del fondo</span><span class="big num">${COP(T.saldo)}</span></div>
@@ -723,7 +729,7 @@ function vistaGeneral(){
         <div class="small muted" style="margin-top:6px">Perfil de riesgo</div>
         <span class="small muted">Máximo ${c.maxAlternativas}% en alternativas; el resto en renta fija con liquidez.</span>
         <div class="bar" role="img" aria-label="${PCT(alt,0)} en inversiones alternativas"><span style="width:${Math.min(100,alt)}%;background:var(--amber)"></span><i style="left:${c.maxAlternativas}%"></i></div>
-        <div class="row small"><span><strong class="num">${COP(altValor)}</strong> en alternativas (${PCT(alt,0)})</span><span><strong class="num">${COP(Math.max(0,c.saldo-altValor))}</strong> renta fija y liquidez</span></div>
+        <div class="row small"><span><strong class="num">${COP(altValor)}</strong> en alternativas (${PCT(alt,0)})</span><span><strong class="num">${COP(Math.max(0,T.saldo-altValor))}</strong> renta fija y liquidez</span></div>
         <span class="pill ${alt<=c.maxAlternativas?"ok":"bad"}" style="align-self:flex-start">${alt<=c.maxAlternativas?"Dentro de la política":"Fuera de la política"}</span>
       </section>
       <section class="card"><div class="row"><h2>Camino a ${COP(c.meta)}</h2><span class="small muted num">${PCT(metaPct,0)}</span></div>
@@ -907,7 +913,7 @@ function vistaReglas(){
 }
 
 function vistaGestion(){
-  const c = cfg(), h = hoy();
+  const c = cfg(), h = hoy(), T = totalesFondo();
   const pend = Object.entries(S.pagos).map(([id,p])=>({id,...p})).filter(p=>p.estado==="pendiente").sort((a,b)=>a.fecha.localeCompare(b.fecha));
   const ms = Object.entries(S.miembros).sort((a,b)=>a[1].nombre.localeCompare(b[1].nombre));
   const mora = ms.map(([id,m])=>({id,m,e:estadoMiembro(id)})).filter(x=>x.e.meses>0 || x.e.interesPendiente>0);
@@ -955,7 +961,8 @@ function vistaGestion(){
         <div class="field"><label for="sd-saldo">Saldo según extracto</label><input id="sd-saldo" inputmode="numeric" value="${Math.round(c.saldo)}" required></div>
         <div class="field"><label for="sd-fecha">Fecha de corte</label><input id="sd-fecha" type="date" value="${c.saldoFecha||h}" required></div>
       </div>
-      <div class="field"><label for="sd-pos">Dónde está el dinero</label><textarea id="sd-pos" rows="3" placeholder="Una línea por inversión: nombre; a nombre de; renta fija o alternativa; %">${esc(posiciones().map(x=>[x.nombre, x.titular||"", x.tipo==="alternativa"?"alternativa":"renta fija", x.pct!=null?x.pct:""].join("; ")).join("\n"))}</textarea><span class="small muted">Ejemplo: Fiducuenta Bancolombia; Nicolás Otálvaro; renta fija; 100</span></div><button class="btn">Actualizar saldo</button></form>
+      <div class="field"><label for="sd-pos">Dónde está el dinero</label><textarea id="sd-pos" rows="3" placeholder="Una línea por inversión: nombre; a nombre de; renta fija o alternativa; %">${esc(posiciones().map(x=>[x.nombre, x.titular||"", x.tipo==="alternativa"?"alternativa":"renta fija", x.pct!=null?x.pct:""].join("; ")).join("\n"))}</textarea><span class="small muted">Ejemplo: Fiducuenta Bancolombia; Nicolás Otálvaro; renta fija; 100</span></div>
+      <p class="small muted">Pon el saldo real del extracto (con la rentabilidad) y su fecha de corte. La app le suma sola cada pago validado consignado después de esa fecha${T.sumado?`: hoy suma ${COP(T.sumado)} de ${T.nSumados} ${T.nSumados===1?"pago":"pagos"}, para un valor del fondo de ${COP(T.saldo)}`:""}. Los pagos hasta la fecha de corte no se suman, porque ya vienen en el extracto.</p><button class="btn">Actualizar saldo</button></form>
       <form id="f-usura"><div class="fields">
         <div class="field"><label for="us-mes">Mes</label><input id="us-mes" type="month" value="${h.slice(0,7)}" required></div>
         <div class="field"><label for="us-tasa">Tasa de usura (% E.A.)</label><input id="us-tasa" inputmode="decimal" placeholder="Certificada por la Superfinanciera" required></div>

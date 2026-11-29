@@ -15,7 +15,7 @@ import { acuse, confirmacion, enviar, recordatorio, reporte, conUsuraPublica, co
     AUTOMATION_KEY   clave para /api/usura-auto (tarea mensual de la tasa de usura)
     GMAIL_USER       opcional: cuenta de Gmail que envía los avisos de pagos por validar
     GMAIL_APP_PASSWORD  opcional: contraseña de aplicación de esa cuenta de Gmail
-    DRIVE_WEBHOOK_URL  opcional: URL de la app web de Apps Script que guarda los comprobantes en Drive (ver drive/README.md)
+    DRIVE_WEBHOOK_URL  opcional: URL de la app web de Apps Script que guarda los comprobantes en Drive (ver drive/guardar-comprobantes.gs)
     SITE_URL         opcional: link del sitio para los correos (por defecto URL de Netlify)
 */
 
@@ -204,21 +204,21 @@ async function avisarPago(miembros: Data, id: string, pago: Doc, comprobante: { 
   return true;
 }
 
-// Copia del comprobante en Drive: <carpeta raíz>/<Integrante>/Aporte N/archivo
+// Copia del comprobante en Drive: <carpeta del fondo>/<carpeta del integrante>/<AAAA-MM Mes>.ext
 async function guardarEnDrive(miembros: Data, id: string, pago: Doc, comprobante: { bytes: Uint8Array; tipo: string }) {
   const url = env("DRIVE_WEBHOOK_URL");
   if (!url) return;
-  const periodos = Object.keys(await leer("obligaciones")).sort();
-  const n = periodos.indexOf(pago.periodo) + 1;
   const integrante = miembros[pago.miembro]?.nombre || pago.miembro;
   const ext = comprobante.tipo.split("/")[1] === "jpeg" ? "jpg" : comprobante.tipo.split("/")[1];
+  const mes = mesNombre(pago.periodo).split(" ")[0];
+  const nombreArchivo = `${pago.periodo} ${mes.charAt(0).toUpperCase()}${mes.slice(1)}${pago.tipo === "interes" ? " - intereses" : ""}`;
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "text/plain;charset=utf-8" },
     body: JSON.stringify({
       integrante,
-      carpeta: n > 0 ? `Aporte ${n}` : `Aporte ${pago.periodo}`,
-      nombreArchivo: `${pago.tipo === "interes" ? "Intereses" : "Aporte"} ${n > 0 ? n : ""} ${mesNombre(pago.periodo)} - ${pago.fecha} - ${id}.${ext}`.replace(/\s+/g, " "),
+      nombreArchivo,
+      extension: ext,
       mime: comprobante.tipo,
       archivo: Buffer.from(comprobante.bytes).toString("base64"),
     }),

@@ -30,6 +30,14 @@ export const cfgDe = (f: Fondo) => Object.assign(
   f.config.fondo || {}
 );
 
+/** Valor del fondo: saldo manual (extracto a la fecha de corte) + pagos validados consignados después del corte. */
+export const saldoFondo = (f: Fondo) => {
+  const c = cfgDe(f) as Doc;
+  if (!(Number(c.saldo) > 0)) return 0;
+  const corte = String(c.saldoFecha || "");
+  return Number(c.saldo) + Object.values(f.pagos).filter((p) => p.estado === "validado" && String(p.fecha || "") > corte).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+};
+
 /** Agrega la tasa de usura publicada en /usura.json (lo cargado en Gestión tiene prioridad). */
 export async function conUsuraPublica(f: Fondo): Promise<Fondo> {
   try {
@@ -109,8 +117,8 @@ export function bloqueFondo(f: Fondo, hoy: string) {
   const c = cfgDe(f) as Doc, meta = Number(c.meta) || 50000000;
   const validados = Object.values(f.pagos).filter((p) => p.estado === "validado" && (p.tipo || "aporte") === "aporte");
   const aportado = validados.reduce((s, p) => s + Number(p.monto), 0);
-  const saldo = Number(c.saldo) || aportado;
-  const rend = c.saldo ? saldo - aportado : 0;
+  const sf = saldoFondo(f), saldo = sf || aportado;
+  const rend = sf ? saldo - aportado : 0;
   const n = Object.keys(f.miembros).length;
 
   // KPIs
@@ -207,7 +215,7 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
     ...filas.map((x) => `• ${x.m.nombre}: ${x.situacion}. ${estadoTxt(x)}.`),
     "",
     mora.length ? `Total en mora: ${cop(totalMora)} (capital más intereses a la tasa de usura).` : "Nadie está en mora.",
-    c.saldo ? `Valor del fondo: ${cop(c.saldo)}${c.saldoFecha ? ` (corte ${fechaLarga(c.saldoFecha)})` : ""}.` : "",
+    saldoFondo(f) ? `Valor del fondo: ${cop(saldoFondo(f))}${c.saldoFecha ? ` (corte ${fechaLarga(c.saldoFecha)} más los pagos validados después)` : ""}.` : "",
     "",
     `Detalle en ${sitio()}`,
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
@@ -217,7 +225,7 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
   const html = marco(`Reporte de ${mesNombre(o.periodo)}`,
     p(`Aporte de ${esc(mesNombre(o.periodo))}: cuota ${cop(o.monto)}, vencía el ${esc(fechaLarga(o.vence))}. <strong>${pagaron} de ${filas.length}</strong> pagaron.`) + tabla +
     p(`<br>${mora.length ? `Total en mora: <strong>${cop(totalMora)}</strong> (capital más intereses a la tasa de usura).` : "Nadie está en mora."}`) +
-    (c.saldoFecha ? p(`<span style="color:${GRIS};font-size:12px">Saldo con corte al ${esc(fechaLarga(c.saldoFecha))}.</span>`) : "") + bloqueFondo(f, hoy));
+    (c.saldoFecha ? p(`<span style="color:${GRIS};font-size:12px">Saldo con corte al ${esc(fechaLarga(c.saldoFecha))}, más los pagos validados después.</span>`) : "") + bloqueFondo(f, hoy));
 
   const para = Object.values(f.miembros).map((m) => m.email).filter(Boolean);
   const out: Correo[] = para.length ? [{ tipo: "reporte", para, asunto, texto, html }] : [];

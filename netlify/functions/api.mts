@@ -204,29 +204,33 @@ async function avisarPago(miembros: Data, id: string, pago: Doc, comprobante: { 
   return true;
 }
 
-// Copia del comprobante en Drive: <carpeta del fondo>/<carpeta del integrante>/<AAAA-MM Mes>.ext
-async function guardarEnDrive(miembros: Data, id: string, pago: Doc, comprobante: { bytes: Uint8Array; tipo: string }) {
+// Llama a la app web de Apps Script (drive/guardar-comprobantes.gs) y guarda el enlace a la carpeta de la persona.
+async function llamarDrive(miembros: Data, miembroId: string, extra: Doc): Promise<Doc> {
   const url = env("DRIVE_WEBHOOK_URL");
-  if (!url) return;
-  const integrante = miembros[pago.miembro]?.nombre || pago.miembro;
-  const ext = comprobante.tipo.split("/")[1] === "jpeg" ? "jpg" : comprobante.tipo.split("/")[1];
-  const mes = mesNombre(pago.periodo).split(" ")[0];
-  const nombreArchivo = `${pago.periodo} ${mes.charAt(0).toUpperCase()}${mes.slice(1)}${pago.tipo === "interes" ? " - intereses" : ""}`;
+  if (!url) throw new Error("Drive aún no está conectado");
+  const m = miembros[miembroId] || {};
   const res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({
-      integrante,
-      nombreArchivo,
-      extension: ext,
-      mime: comprobante.tipo,
-      archivo: Buffer.from(comprobante.bytes).toString("base64"),
-    }),
+    body: JSON.stringify({ integrante: m.nombre || miembroId, email: m.email || "", ...extra }),
     redirect: "follow",
   });
   if (!res.ok) throw new Error("Drive respondió " + res.status);
   const out = await res.json().catch(() => ({}));
   if (!out.ok) throw new Error("Drive: " + (out.error || "sin respuesta"));
+  const carpeta = String(out.carpetaUrl || "");
+  if (/^https:\/\/drive\.google\.com\//.test(carpeta) && m.driveCarpeta !== carpeta)
+    await actualizar("miembros", (data) => (data[miembroId] ? ((data[miembroId].driveCarpeta = carpeta), null) : "no existe"));
+  return { ...out, carpetaUrl: carpeta };
+}
+
+// Copia del comprobante en Drive: <carpeta del fondo>/<carpeta del integrante>/<AAAA-MM Mes>.ext
+async function guardarEnDrive(miembros: Data, id: string, pago: Doc, comprobante: { bytes: Uint8Array; tipo: string }) {
+  if (!env("DRIVE_WEBHOOK_URL")) return;
+  const ext = comprobante.tipo.split("/")[1] === "jpeg" ? "jpg" : comprobante.tipo.split("/")[1];
+  const mes = mesNombre(pago.periodo).split(" ")[0];
+  const nombreArchivo = `${pago.periodo} ${mes.charAt(0).toUpperCase()}${mes.slice(1)}${pago.tipo === "interes" ? " - intereses" : ""}`;
+  await llamarDrive(miembros, pago.miembro, { nombreArchivo, extension: ext, mime: comprobante.tipo, archivo: Buffer.from(comprobante.bytes).toString("base64") });
   await actualizar("pagos", (pagos) => (pagos[id] ? ((pagos[id].enDrive = true), null) : "no existe"));
 }
 
@@ -317,10 +321,10 @@ async function guardarDoc(yo: { id: string; m: Doc; miembros: Data }, col: Col, 
   if (col === "miembros") {
     if (!admin) return "Solo el administrador cambia integrantes";
     if (id === yo.id && !(body.roles || []).includes("admin")) return "No puedes quitarte el rol de administrador";
-    const { passHash, sesionV, tienePass, ...limpio } = body;
+    const { passHash, sesionV, tienePass, driveCarpeta, ...limpio } = body;
     return actualizar("miembros", (data) => {
       const previo = data[id];
-      data[id] = { ...limpio, ...(previo?.passHash ? { passHash: previo.passHash } : {}), sesionV: previo?.sesionV || 0 };
+      data[id] = { ...limpio, ...(previo?.passHash ? { passHash: previo.passHash } : {}), ...(previo?.driveCarpeta ? { driveCarpeta: previo.driveCarpeta } : {}), sesionV: previo?.sesionV || 0 };
       return null;
     });
   }
@@ -481,7 +485,7 @@ export default async (req: Request, context: Context) => {
       const e = await estadoCompleto();
       if (!tieneRol(yo.m, "admin"))
         e.miembros = Object.fromEntries(Object.entries(e.miembros).map(([id, m]) => { const { email, ...resto } = m; return [id, id === yo.id ? m : resto]; }));
-      return json({ yo: yo.id, ...e });
+      return json({ yo: yo.id, driveActivo: !!env("DRIVE_WEBHOOK_URL"), ...e });
     }
 
     if (ruta === "comprobante" && partes[1] && req.method === "GET") {
@@ -565,6 +569,14 @@ export default async (req: Request, context: Context) => {
       return json({ ok: true });
     }
 
+    // Enlace a la carpeta de Drive de quien pregunta (la crea/comparte si hace falta).
+    if (ruta === "mi-drive" && req.method === "POST") {
+      if (yo.m.driveCarpeta) return json({ url: yo.m.driveCarpeta });
+      if (!env("DRIVE_WEBHOOK_URL")) return error("Drive aún no está conectado", 400);
+      try { return json({ url: (await llamarDrive(yo.miembros, yo.id, { accion: "carpeta" })).carpetaUrl }); }
+      catch (e) { console.error("Drive", e); return error("No pudimos abrir Drive. Intenta más tarde.", 502); }
+    }
+
     // Envía a Drive los comprobantes que aún no estén allá (por ejemplo, los subidos antes de conectar Drive).
     if (ruta === "drive-sincronizar" && req.method === "POST") {
       if (!tieneRol(yo.m, "admin")) return error("Solo el administrador", 403);
@@ -579,7 +591,12 @@ export default async (req: Request, context: Context) => {
           ok++;
         } catch (e) { console.error("Drive", e); fallos++; }
       }
-      return json({ ok, fallos, quedan: Math.max(0, pendientes.length - 20) });
+      // De paso, prepara y comparte la carpeta de cada integrante para su enlace en "Mi parte".
+      let carpetas = 0;
+      for (const id of Object.keys(yo.miembros)) {
+        try { await llamarDrive(yo.miembros, id, { accion: "carpeta" }); carpetas++; } catch (e) { console.error("Drive carpeta", id, e); }
+      }
+      return json({ ok, fallos, carpetas, quedan: Math.max(0, pendientes.length - 20) });
     }
 
     // Envía al administrador un ejemplo de cada correo automático (no le llega a nadie más).

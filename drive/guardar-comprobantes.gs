@@ -7,6 +7,9 @@
  * por nombre completo ("Sebastián Guerra") o solo por nombre ("Sebastian"). Solo si no encuentra
  * ninguna crea una nueva con el nombre completo.
  *
+ * Cada persona ve su propia carpeta desde la app ("Ver mis comprobantes en Drive"). El script le
+ * da permiso de lector a su correo registrado en Cimiento, solo sobre su carpeta.
+ *
  * Instalación (una vez, desde un computador):
  * 1. Abre https://script.new con la cuenta de Google dueña de la carpeta del fondo.
  * 2. Borra lo que haya y pega este archivo completo (el ID de la carpeta ya está puesto).
@@ -20,15 +23,18 @@ const CARPETA_FONDO = '1wLA-xfBSojdnb9fC1Z4QGdOB8uAI9tbN';
 function doPost(e) {
   try {
     const d = JSON.parse(e.postData.contents);
-    if (!d.integrante || !d.archivo) throw new Error('Faltan datos');
+    if (!d.integrante) throw new Error('Faltan datos');
     const raiz = DriveApp.getFolderById(CARPETA_FONDO);
     const persona = carpetaDe_(raiz, String(d.integrante));
+    compartir_(persona, d.email);
+    if (d.accion === 'carpeta') return respuesta_({ ok: true, carpeta: persona.getName(), carpetaUrl: persona.getUrl() });
+    if (!d.archivo) throw new Error('Faltan datos');
     const ext = String(d.extension || 'jpg').replace(/[^a-z0-9]/gi, '') || 'jpg';
     const base = String(d.nombreArchivo || 'Comprobante').replace(/[\\/:*?"<>|]/g, '-');
     const nombre = libre_(persona, base, ext);
     const blob = Utilities.newBlob(Utilities.base64Decode(d.archivo), d.mime || 'image/jpeg', nombre);
     const f = persona.createFile(blob);
-    return respuesta_({ ok: true, id: f.getId(), carpeta: persona.getName(), nombre: nombre });
+    return respuesta_({ ok: true, id: f.getId(), carpeta: persona.getName(), carpetaUrl: persona.getUrl(), nombre: nombre });
   } catch (err) {
     return respuesta_({ ok: false, error: String(err) });
   }
@@ -61,6 +67,16 @@ function buscar_(raiz, nombre) {
   }
   for (const grupo of [exacta, porNombre, parcial]) if (grupo.length) return grupo[0];
   return null;
+}
+
+// Da permiso de lector a la persona sobre su carpeta (si tiene correo y aún no lo tiene).
+function compartir_(carpeta, email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) return;
+  try {
+    const ya = carpeta.getViewers().concat(carpeta.getEditors()).some((u) => u.getEmail().toLowerCase() === email);
+    if (!ya && carpeta.getOwner().getEmail().toLowerCase() !== email) carpeta.addViewer(email);
+  } catch (err) { Logger.log('No se pudo compartir con ' + email + ': ' + err); }
 }
 
 function carpetaDe_(raiz, nombre) {

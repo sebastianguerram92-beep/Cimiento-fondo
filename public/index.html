@@ -241,6 +241,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8
 
 /* ---------- Datos ---------- */
 const COLS = ["config","miembros","obligaciones","pagos","usura"];
+let DRIVE = false;
 const S = { config:{}, miembros:{}, obligaciones:{}, pagos:{}, usura:{} };
 let MODE = "cargando", PUBLICO = true, PORTAFOLIO = null;
 const posiciones = () => { const c = S.config.fondo || {}; return (Array.isArray(c.posiciones) && c.posiciones.length ? c.posiciones : PORTAFOLIO) || []; };
@@ -262,6 +263,7 @@ async function cargar(){
     const d = token ? await api("estado").catch(()=>null) : null;
     const data = d || await api("publico");
     PUBLICO = !d;
+    DRIVE = !!(d && d.driveActivo);
     COLS.forEach(c=>S[c]=data[c]||{});
     // Tasa de usura publicada en el repo por la tarea mensual; lo cargado a mano en Gestión tiene prioridad.
     try { const u = await (await fetch("/usura.json", {cache:"no-store"})).json(); S.usura = {...(u.meses||{}), ...S.usura}; } catch(e){}
@@ -530,7 +532,7 @@ function vistaInicio(){
         <div><span>Meses de mora acumulados</span><strong class="num">${e.meses} de ${c.mesesExclusion}</strong></div>
       </div>${e.sinTasa?`<div class="small" style="color:var(--warn-fg)">Falta cargar la tasa de usura de algún mes; los intereses pueden estar incompletos.</div>`:""}</section>
       <section class="card"><h2>Mis aportes</h2><div class="list">${e.hist.filter((o,i,a)=>{ const k=prox?a.findIndex(x=>x.periodo===prox.periodo):a.length; return i<=k+2; }).map(o=>`
-        <div><span>${mesNombre(o.periodo)}</span><span class="num" style="text-align:right">${COP(o.pagado)} <span class="muted small">/ ${COP(o.monto)}</span><br>${o.falta===0?`<span class="pill ok">Pagado</span>`:o.vencida?`<span class="pill bad">Debe ${COP(o.falta)}</span>`:`<span class="pill n">Pendiente</span>`}</span></div>`).join("") || `<div class="muted">Sin aportes todavía.</div>`}</div></section>
+        <div><span>${mesNombre(o.periodo)}</span><span class="num" style="text-align:right">${COP(o.pagado)} <span class="muted small">/ ${COP(o.monto)}</span><br>${o.falta===0?`<span class="pill ok">Pagado</span>`:o.vencida?`<span class="pill bad">Debe ${COP(o.falta)}</span>`:`<span class="pill n">Pendiente</span>`}</span></div>`).join("") || `<div class="muted">Sin aportes todavía.</div>`}</div>${botonDrive()}</section>
     </div>
     <section class="card"><h2>Si un pago llega tarde</h2><div class="steps small">
       <div><b style="background:var(--warn-bg);color:var(--warn-fg)">1</b><span><strong>Desde el día siguiente al vencimiento</strong> corren intereses a la tasa de usura vigente, sin excederla, y se suspende el voto.</span></div>
@@ -538,6 +540,18 @@ function vistaInicio(){
       <div><b style="background:var(--bad);color:#fff">${c.mesesExclusion}</b><span><strong>Al acumular ${c.mesesExclusion} meses</strong> aplica la exclusión con penalidad del ${c.penalidadExclusion}% sobre lo acumulado. Hay excepciones por enfermedad grave, pérdida de empleo o incapacidad con aprobación del 70%.</span></div>
     </div></section>
   </div>`;
+}
+
+// Enlace a la carpeta de Drive de cada integrante, para revisar que su comprobante quedó guardado.
+function botonDrive(){
+  if (!DRIVE) return "";
+  const url = (miembro(yo)||{}).driveCarpeta;
+  const ico = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+  const correo = (miembro(yo)||{}).email;
+  return `<div class="stack" style="gap:6px">${url
+    ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${ico} Ver mis comprobantes en Drive</a>`
+    : `<button class="btn" data-act="mi-drive">${ico} Ver mis comprobantes en Drive</button>`}
+    <span class="small muted">Cada pantallazo que envías a validar queda en tu carpeta, con el mes del aporte como nombre.${correo?` Ábrela con tu cuenta de Google ${esc(correo)}.`:""}</span></div>`;
 }
 
 function deudaAlDia(e){
@@ -1214,7 +1228,8 @@ async function onAct(ev){
   else if (a==="email"){ const v=(document.getElementById("em-"+id)||{}).value||""; await put("miembros", id, {...miembro(id), email:v.trim()}); toast("Correo guardado"); }
   else if (a==="correos-prueba"){ try { const d=await api("correos-prueba",{method:"POST"}); toast(`Te enviamos ${d.enviados} correos de ejemplo a ${d.a}`); } catch(e){ toast(e.message); } }
   else if (a==="respaldo"){ try { const d=await api("exportar"); const url=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:"application/json"})); const l=document.createElement("a"); l.href=url; l.download="cimiento-respaldo-"+hoy()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); } catch(e){ toast(e.message); } }
-  else if (a==="drive-sync"){ try { const d=await api("drive-sincronizar",{method:"POST"}); toast(`Enviados ${d.ok}`+(d.fallos?`, fallaron ${d.fallos}`:"")+(d.quedan?`, quedan ${d.quedan} (vuelve a tocar)`:"")); } catch(e){ toast(e.message); } await cargar(); }
+  else if (a==="drive-sync"){ try { const d=await api("drive-sincronizar",{method:"POST"}); toast(`Enviados ${d.ok}`+(d.fallos?`, fallaron ${d.fallos}`:"")+(d.quedan?`, quedan ${d.quedan} (vuelve a tocar)`:"")+`. Carpetas listas: ${d.carpetas}`); } catch(e){ toast(e.message); } await cargar(); }
+  else if (a==="mi-drive"){ const w = window.open("", "_blank"); try { const d=await api("mi-drive",{method:"POST"}); S.miembros[yo] = {...miembro(yo), driveCarpeta:d.url}; render(); if (w) w.location.href = d.url; else location.href = d.url; } catch(e){ if (w) w.close(); toast(e.message); } }
   else if (a==="ir"){ const s=document.getElementById(id); if(s) s.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block:"start"}); }
   else if (a==="recargar"){ MODE="cargando"; await cargar(); }
   else if (a==="sim-off"){ ss.set("cim-fecha-sim",null); render(); }

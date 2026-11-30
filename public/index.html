@@ -352,8 +352,10 @@ function estadoMiembro(mid){
     voto: meses===0,
     exclusion: meses >= c.mesesExclusion,
     penalidad: valor * c.penalidadExclusion/100,
-    alDia: obligacionesOrden().filter(o=>o.vence < h).length - meses,
-    totalVencidas: obligacionesOrden().filter(o=>o.vence < h).length,
+    // Cuenta las cuotas vencidas y también las ya pagadas y validadas aunque aún no venzan
+    // (p. ej. la de noviembre pagada antes del día 5). La mora solo sale de las vencidas sin pagar.
+    alDia: hist.filter(o=>o.vencida || o.falta===0).length - meses,
+    totalVencidas: hist.filter(o=>o.vencida || o.falta===0).length,
     porValidar: pagosDe(mid).filter(p=>p.estado==="pendiente")
   };
 }

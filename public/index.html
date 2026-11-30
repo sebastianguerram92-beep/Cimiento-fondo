@@ -97,6 +97,8 @@ form{display:flex;flex-direction:column;gap:12px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}
 .fields>*{min-width:0}
 @media (max-width:560px){.fields{grid-template-columns:1fr}}
+.solo-movil,.solo-movil-i{display:none}
+@media (max-width:600px){.col-estado,.solo-pc{display:none}.solo-movil{display:block;margin-top:6px}.solo-movil-i{display:inline}}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}
 .check input{width:20px;height:20px}
 .tablebox{overflow-x:auto;margin:0 -4px}
@@ -337,7 +339,7 @@ function estadoMiembro(mid){
       interesCausado += i; pendiente += falta;
       if (i>0) detalleInteres.push({periodo:o.periodo, base:falta, dias:d, tasa:t, monto:i, tarde:false});
       vencidas.push({...o, falta, dias:d, interes:i});
-    } else if (falta>0) proximas.push({...o, falta, faltanDias:dias(h,o.vence), enVentana: h >= abre(o)});
+    } else if (falta>0) proximas.push({...o, falta, faltanDias:dias(h,o.vence), enVentana: h >= abre(o), enCiclo: cicloAbierto(o, h)});
     hist.push({...o, pagado, falta, vencida});
   });
   const interesPagado = pagos.filter(p=>p.tipo==="interes").reduce((s,p)=>s+Number(p.monto),0);
@@ -359,10 +361,18 @@ function estadoMiembro(mid){
     porValidar: pagosDe(mid).filter(p=>p.estado==="pendiente")
   };
 }
+// El ciclo de pago de una cuota abre el día en que sale el recordatorio: el último día del mes
+// anterior al plazo (p. ej. la cuota de noviembre, que vence el 5 de diciembre, desde el 30 de noviembre).
+const cicloAbierto = (o, h) => sumDia(h) >= abre(o);
 function chipEstado(e){
   if (e.exclusion) return `<span class="pill bad"><span class="dot"></span>Causal de exclusión</span>`;
   if (e.meses>0) return `<span class="pill bad"><span class="dot"></span>En mora · ${e.meses} ${e.meses===1?"mes":"meses"}</span>`;
-  if (e.proximas.length && e.proximas[0].enVentana) return `<span class="pill warn"><span class="dot"></span>Por vencer</span>`;
+  const abiertas = e.proximas.filter(o=>o.enCiclo);
+  if (abiertas.length){
+    // Si ya envió el pago de todas las cuotas abiertas y falta que lo validen, está en validación.
+    const enviadas = abiertas.every(o=>e.porValidar.some(p=>(p.tipo||"aporte")==="aporte" && p.periodo===o.periodo));
+    return enviadas ? `<span class="pill n"><span class="dot"></span>En validación</span>` : `<span class="pill warn"><span class="dot"></span>Pendiente de pago</span>`;
+  }
   return `<span class="pill ok"><span class="dot"></span>Al día</span>`;
 }
 
@@ -740,8 +750,8 @@ function vistaGeneral(){
       </section>
     </div>
     <section class="card"><div class="row"><h2>Integrantes</h2><span class="small muted">Votos ponderados por participación</span></div><div class="tablebox"><table>
-      <thead><tr><th>Integrante</th><th class="r">Aportado</th><th class="r">Participación</th><th>Estado</th></tr></thead>
-      <tbody>${est.map(({id,m,e})=>`<tr><td>${esc(m.nombre)}${(m.roles||[]).filter(r=>r!=="admin").length?`<br><span class="small muted">${(m.roles||[]).filter(r=>r!=="admin").map(r=>ROL_NOMBRE[r]).join(", ")}</span>`:""}</td><td class="r num">${COP(e.aportado)}</td><td class="r num">${PCT(e.participacion)}</td><td>${chipEstado(e)}</td></tr>`).join("")}</tbody>
+      <thead><tr><th>Integrante</th><th class="r">Aportado</th><th class="r"><span class="solo-pc">Participación</span><span class="solo-movil-i">%</span></th><th class="col-estado">Estado</th></tr></thead>
+      <tbody>${est.map(({id,m,e})=>`<tr><td>${esc(m.nombre)}${(m.roles||[]).filter(r=>r!=="admin").length?`<br><span class="small muted">${(m.roles||[]).filter(r=>r!=="admin").map(r=>ROL_NOMBRE[r]).join(", ")}</span>`:""}<div class="solo-movil">${chipEstado(e)}</div></td><td class="r num">${COP(e.aportado)}</td><td class="r num">${PCT(e.participacion)}</td><td class="col-estado">${chipEstado(e)}</td></tr>`).join("")}</tbody>
     </table></div></section>
     <section class="card"><div class="row"><div><h2>Historia y proyección</h2><div class="small muted">Aportes acumulados y saldo proyectado con las cuotas del calendario de Gestión${ultimaCuota()?` (hasta ${mesNombre(ultimaCuota().periodo)}, ${COP(ultimaCuota().monto)})`:""}; después se mantiene la última cuota.</div></div></div>
       <div class="row small"><span><span style="display:inline-block;width:18px;height:3px;background:var(--brand);vertical-align:middle"></span> Aportes acumulados</span><span><span style="display:inline-block;width:18px;border-top:2px dashed var(--muted);vertical-align:middle"></span> Saldo proyectado</span></div>

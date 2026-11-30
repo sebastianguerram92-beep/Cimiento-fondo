@@ -369,13 +369,13 @@ export default async (req: Request, context: Context) => {
       );
     }
 
-    // Tablero público: lo que ve cualquiera con el link, sin referencias ni pagos sin validar.
+    // Tablero público: lo que ve cualquiera con el link, sin referencias ni comprobantes.
     if (ruta === "publico" && req.method === "GET") {
       const e = await estadoCompleto();
       e.miembros = Object.fromEntries(Object.entries(e.miembros).map(([id, m]) => [id, { nombre: m.nombre, roles: m.roles || [], tienePass: m.tienePass }]));
       e.pagos = Object.fromEntries(
         Object.entries(e.pagos)
-          .filter(([, p]) => p.estado === "validado")
+          .filter(([, p]) => p.estado === "validado" || p.estado === "pendiente") // los pendientes, para mostrar "En validación"
           .map(([id, p]) => [id, { miembro: p.miembro, tipo: p.tipo, periodo: p.periodo, monto: p.monto, fecha: p.fecha, estado: p.estado }])
       );
       return json(e);

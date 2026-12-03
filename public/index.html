@@ -646,20 +646,33 @@ function vistaAportes(){
 
 const ultimaCuota = () => { const o = obligacionesOrden(); return o.length ? o[o.length-1] : null; };
 const cuotaDespues = () => { const u = ultimaCuota(); return u ? Number(u.monto) : cfg().aporteProyeccion; };
+// Proyección mes a mes: parte del valor del fondo de hoy y en cada mes suma la cuota del mes
+// anterior (la cuota de diciembre se paga del 1 al 5 de enero) más el rendimiento a la tasa de proyección.
 function proyeccion(){
   const c = cfg(), T = totalesFondo(), n = Object.keys(S.miembros).length || 9;
-  const base = (c.saldoFecha||hoy()).slice(0,7);
-  let [y,m] = base.split("-").map(Number), saldo = T.saldo || T.aportado;
+  const base = hoy().slice(0,7);
+  let [y,m] = base.split("-").map(Number), saldo = T.saldo || T.aportado, cuotaDe = base;
   const r = Math.pow(1 + c.tasaProyeccion/100, 1/12) - 1;
   const pts = [{p:base, v:saldo}];
   for (let i=0;i<72 && saldo < c.meta;i++){
     m++; if(m>12){m=1;y++;}
     const p = y+"-"+String(m).padStart(2,"0");
-    const o = S.obligaciones[p];
-    saldo = saldo*(1+r) + n*Number(o ? o.monto : cuotaDespues());
-    pts.push({p, v:saldo});
+    const o = S.obligaciones[cuotaDe], cuota = Number(o ? o.monto : cuotaDespues());
+    const rend = saldo*r;
+    saldo = saldo + rend + n*cuota;
+    pts.push({p, v:saldo, cuotaDe, cuota, entra:n*cuota, rend, o});
+    cuotaDe = p;
   }
   return pts;
+}
+function tablaProyeccion(){
+  const c = cfg(), pts = proyeccion().slice(1, 13), n = Object.keys(S.miembros).length || 9;
+  if (!pts.length) return "";
+  return `<section class="card"><div class="row"><div><h2>Saldo proyectado mes a mes</h2><div class="small muted">Valor del fondo hoy (${COP(proyeccion()[0].v)}) más la cuota de cada mes de los ${n} integrantes y el rendimiento a ${NUM(c.tasaProyeccion)}% E.A. Es una referencia, no una promesa de rentabilidad.</div></div></div>
+    <div class="tablebox"><table>
+      <thead><tr><th>Con la cuota de</th><th class="r col-estado">Cuota</th><th class="r col-estado">Entra al fondo</th><th class="r">Saldo proyectado</th></tr></thead>
+      <tbody>${pts.map(x=>`<tr><td>${mesNombre(x.cuotaDe)}<br><span class="small muted">Se paga ${x.o?ventana(x.o):"en "+mesNombre(x.p)}</span><div class="solo-movil small muted">${n} × ${COP(x.cuota)} = ${COP(x.entra)}</div></td><td class="r num col-estado">${COP(x.cuota)}</td><td class="r num col-estado">${COP(x.entra)}</td><td class="r num"><strong>${COP(x.v)}</strong><br><span class="small muted">+${COP(x.rend)} rend.</span></td></tr>`).join("")}</tbody>
+    </table></div></section>`;
 }
 
 function grafico(){
@@ -768,6 +781,7 @@ function vistaGeneral(){
       <div class="row small"><span><span style="display:inline-block;width:18px;height:3px;background:var(--brand);vertical-align:middle"></span> Aportes acumulados</span><span><span style="display:inline-block;width:18px;border-top:2px dashed var(--muted);vertical-align:middle"></span> Saldo proyectado</span></div>
       ${grafico()}
     </section>
+    ${tablaProyeccion()}
     ${instalarCard()}
     ${!yo?`<section class="card" style="flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px"><div><strong>¿Eres integrante?</strong><div class="small muted">Inicia sesión para ver tu parte, tus intereses y registrar pagos.</div></div><a class="btn primary" href="#entrar">Iniciar sesión</a></section>`:""}
   </div>`;

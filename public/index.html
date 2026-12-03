@@ -1228,8 +1228,8 @@ function bind(){
   { // Vista previa: cómo queda el fondo con el saldo y la fecha que se están escribiendo.
     const vs=document.getElementById("sd-vista"), si=document.getElementById("sd-saldo");
     const pinta=()=>{ const saldo=numVal("sd-saldo"); if(!(saldo>0)){ vs.innerHTML=""; return; }
-      const T=totalesFondo(), rend=saldo-T.aportado;
-      vs.innerHTML=`Quedaría: valor del fondo <strong class="num">${COP(saldo)}</strong> (hoy dice ${COP(T.saldo)}), aportado <span class="num">${COP(T.aportado)}</span>, rendimiento <strong class="num" style="color:${rend>=0?"var(--ok)":"var(--bad)"}">${rend>=0?"+":""}${COP(rend)}</strong>${T.aportado?` (${PCT(rend/T.aportado*100)} sobre lo aportado)`:""}.`; };
+      const T=totalesFondo(), rend=saldo-T.aportado, pend=Object.values(S.pagos).filter(p=>p.estado==="pendiente").length;
+      vs.innerHTML=`Quedaría: valor del fondo <strong class="num">${COP(saldo)}</strong> (hoy dice ${COP(T.saldo)}), aportado <span class="num">${COP(T.aportado)}</span>, rendimiento <strong class="num" style="color:${rend>=0?"var(--ok)":"var(--bad)"}">${rend>=0?"+":""}${COP(rend)}</strong>${T.aportado?` (${PCT(rend/T.aportado*100)} sobre lo aportado)`:""}.${pend?`<br><strong style="color:var(--bad)">Hay ${pend} ${pend===1?"pago":"pagos"} sin validar.</strong> Valídalos antes de actualizar el saldo; si los validas después, se sumarán otra vez.`:""}`; };
     if(vs&&si){ si.addEventListener("input",pinta); pinta(); } }
   on("f-usura", async()=>{ const t=Number(String(val("us-tasa")).replace(",",".")); if(!(t>0&&t<100)){ toast("Escribe la tasa en % E.A., por ejemplo 25,5"); return; } await put("usura", val("us-mes"), {tasaEA:t}); toast("Tasa guardada"); });
   on("f-cfg", async()=>{ await put("config","fondo",{...cfg(), diaInicio:+val("cf-di"), diaFin:+val("cf-df"), mesesExclusion:+val("cf-me"), penalidadExclusion:+val("cf-pe"), penalidadRetiro:+val("cf-pr"), maxAlternativas:+val("cf-ma"), tasaProyeccion:+val("cf-tp"), interesesActivos:document.getElementById("cf-int").checked, correosActivos:document.getElementById("cf-correos").checked, cuentaAportes:val("cf-cta").trim()}); toast("Reglas guardadas"); });

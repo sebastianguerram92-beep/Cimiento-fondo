@@ -299,15 +299,26 @@ function tasaUsura(fecha){
 const interes = (monto, d, tasa) => (d>0 && tasa!=null) ? monto * (Math.pow(1 + tasa/100, d/365) - 1) : 0;
 function obligacionesOrden(){ return Object.entries(S.obligaciones).map(([id,o])=>({id,...o})).sort((a,b)=>a.periodo.localeCompare(b.periodo)); }
 function pagosDe(mid){ return Object.entries(S.pagos).map(([id,p])=>({id,...p})).filter(p=>p.miembro===mid); }
+// Pagos validados que todavía no están en el saldo guardado. Al actualizar el saldo se guarda la
+// lista de pagos ya validados (saldoIncluye): ese valor ya los trae, así que solo se suman los que
+// se validen después. Saldos guardados antes de este cambio usan la fecha de corte.
+function pagosDespuesDe(c){
+  let sumado = 0, nSumados = 0;
+  if (!(c.saldo>0)) return { sumado, nSumados };
+  const incl = Array.isArray(c.saldoIncluye) ? new Set(c.saldoIncluye) : null;
+  Object.entries(S.pagos).forEach(([id,p])=>{
+    if (p.estado!=="validado") return;
+    if (incl ? !incl.has(id) : (p.fecha||"") > (c.saldoFecha||"")) { sumado += Number(p.monto)||0; nSumados++; }
+  });
+  return { sumado, nSumados };
+}
 function totalesFondo(){
   const c = cfg();
   let aportado = 0;
   Object.values(S.pagos).forEach(p=>{ if(p.estado==="validado" && (p.tipo||"aporte")==="aporte") aportado += Number(p.monto); });
-  // El saldo manual (extracto con rentabilidad, a la fecha de corte) más cada pago validado
-  // consignado después del corte (aportes e intereses de mora). Al actualizar el saldo con una
-  // fecha de corte nueva, los pagos hasta esa fecha dejan de sumarse: ya vienen en el extracto.
-  let sumado = 0, nSumados = 0;
-  if (c.saldo>0) Object.values(S.pagos).forEach(p=>{ if(p.estado==="validado" && (p.fecha||"") > (c.saldoFecha||"")){ sumado += Number(p.monto)||0; nSumados++; } });
+  // El saldo que se escribió en Gestión (extracto: aportes + rentabilidad) es el valor del fondo en
+  // ese momento; después solo se le suman los pagos que se validen de ahí en adelante.
+  const { sumado, nSumados } = pagosDespuesDe(c);
   const saldo = c.saldo>0 ? Number(c.saldo) + sumado : 0;
   const cuotas = aportado / c.valorNominal;
   const valorCuota = cuotas>0 && saldo>0 ? saldo / cuotas : c.valorNominal;
@@ -714,7 +725,7 @@ function vistaGeneral(){
       <span class="small muted">Desde el ${fechaLarga(sumDia(co.vence))} corre la mora a la tasa de usura.</span>`;
   }
   return `<div class="stack">
-    <div class="row"><div><h1>Estado del fondo</h1><div class="small muted">Saldo con corte al ${fechaLarga(c.saldoFecha)}${T.sumado?` más ${COP(T.sumado)} en pagos validados después`:""} · ${n} integrantes</div></div>
+    <div class="row"><div><h1>Estado del fondo</h1><div class="small muted">Saldo del extracto al ${fechaLarga(c.saldoFecha)}${T.sumado?` más ${COP(T.sumado)} en pagos validados después`:""} · ${n} integrantes</div></div>
       <span class="pill ${alDia===n?"ok":"bad"}">${alDia} de ${n} al día</span></div>
     <div class="kpis">
       <div class="card hero kpi"><span class="lbl muted">Valor del fondo</span><span class="big num">${COP(T.saldo)}</span></div>
@@ -970,11 +981,12 @@ function vistaGestion(){
     </section>
     <section class="card"><h2>Saldo y tasa de usura</h2>
       <form id="f-saldo"><div class="fields">
-        <div class="field"><label for="sd-saldo">Saldo según extracto</label><input id="sd-saldo" inputmode="numeric" value="${Math.round(c.saldo)}" required></div>
-        <div class="field"><label for="sd-fecha">Fecha de corte</label><input id="sd-fecha" type="date" value="${c.saldoFecha||h}" required></div>
+        <div class="field"><label for="sd-saldo">Saldo total según extracto</label><input id="sd-saldo" inputmode="numeric" value="${Math.round(c.saldo)}" required></div>
+        <div class="field"><label for="sd-fecha">Fecha del extracto (corte)</label><input id="sd-fecha" type="date" value="${h}" max="${h}" required></div>
       </div>
       <div class="field"><label for="sd-pos">Dónde está el dinero</label><textarea id="sd-pos" rows="3" placeholder="Una línea por inversión: nombre; a nombre de; renta fija o alternativa; %">${esc(posiciones().map(x=>[x.nombre, x.titular||"", x.tipo==="alternativa"?"alternativa":"renta fija", x.pct!=null?x.pct:""].join("; ")).join("\n"))}</textarea><span class="small muted">Ejemplo: Fiducuenta Bancolombia; Nicolás Otálvaro; renta fija; 100</span></div>
-      <p class="small muted">Pon el saldo real del extracto (con la rentabilidad) y su fecha de corte. La app le suma sola cada pago validado consignado después de esa fecha${T.sumado?`: hoy suma ${COP(T.sumado)} de ${T.nSumados} ${T.nSumados===1?"pago":"pagos"}, para un valor del fondo de ${COP(T.saldo)}`:""}. Los pagos hasta la fecha de corte no se suman, porque ya vienen en el extracto.</p><button class="btn">Actualizar saldo</button></form>
+      <p class="small muted">Pon el saldo total del extracto, con las cuotas pagadas y los rendimientos a la fecha. Ese será el nuevo valor del fondo, no se suma al anterior. Los pagos que se validen después de guardarlo sí se le suman. El rendimiento es ese valor menos lo aportado.</p>
+      <div id="sd-vista" class="small" style="margin-bottom:8px"></div><button class="btn">Actualizar saldo</button></form>
       <form id="f-usura"><div class="fields">
         <div class="field"><label for="us-mes">Mes</label><input id="us-mes" type="month" value="${h.slice(0,7)}" required></div>
         <div class="field"><label for="us-tasa">Tasa de usura (% E.A.)</label><input id="us-tasa" inputmode="decimal" placeholder="Certificada por la Superfinanciera" required></div>
@@ -1210,7 +1222,15 @@ function bind(){
     const total = pos.reduce((t,x)=>t+x.pct,0);
     if (pos.length && Math.abs(total-100)>0.5){ toast("Los porcentajes deben sumar 100% (suman "+NUM(total)+"%)"); return; }
     const saldo = numVal("sd-saldo");
-    await put("config","fondo",{...cfg(), saldo, saldoFecha:val("sd-fecha"), posiciones:pos, invertidoAlternativas:pos.filter(x=>x.tipo==="alternativa").reduce((t,x)=>t+saldo*x.pct/100,0)}); toast("Saldo e inversiones actualizados"); });
+    if (!(saldo>0)){ toast("Escribe el saldo del extracto, solo números"); return; }
+    if (!val("sd-fecha")){ toast("Pon la fecha del extracto"); return; }
+    await put("config","fondo",{...cfg(), saldo, saldoFecha:val("sd-fecha"), saldoIncluye:Object.entries(S.pagos).filter(([,p])=>p.estado==="validado").map(([id])=>id), posiciones:pos, invertidoAlternativas:pos.filter(x=>x.tipo==="alternativa").reduce((t,x)=>t+saldo*x.pct/100,0)}); toast("Saldo e inversiones actualizados"); });
+  { // Vista previa: cómo queda el fondo con el saldo y la fecha que se están escribiendo.
+    const vs=document.getElementById("sd-vista"), si=document.getElementById("sd-saldo");
+    const pinta=()=>{ const saldo=numVal("sd-saldo"); if(!(saldo>0)){ vs.innerHTML=""; return; }
+      const T=totalesFondo(), rend=saldo-T.aportado, pend=Object.values(S.pagos).filter(p=>p.estado==="pendiente").length;
+      vs.innerHTML=`Quedaría: valor del fondo <strong class="num">${COP(saldo)}</strong> (hoy dice ${COP(T.saldo)}), aportado <span class="num">${COP(T.aportado)}</span>, rendimiento <strong class="num" style="color:${rend>=0?"var(--ok)":"var(--bad)"}">${rend>=0?"+":""}${COP(rend)}</strong>${T.aportado?` (${PCT(rend/T.aportado*100)} sobre lo aportado)`:""}.${pend?`<br><strong style="color:var(--bad)">Hay ${pend} ${pend===1?"pago":"pagos"} sin validar.</strong> Valídalos antes de actualizar el saldo; si los validas después, se sumarán otra vez.`:""}`; };
+    if(vs&&si){ si.addEventListener("input",pinta); pinta(); } }
   on("f-usura", async()=>{ const t=Number(String(val("us-tasa")).replace(",",".")); if(!(t>0&&t<100)){ toast("Escribe la tasa en % E.A., por ejemplo 25,5"); return; } await put("usura", val("us-mes"), {tasaEA:t}); toast("Tasa guardada"); });
   on("f-cfg", async()=>{ await put("config","fondo",{...cfg(), diaInicio:+val("cf-di"), diaFin:+val("cf-df"), mesesExclusion:+val("cf-me"), penalidadExclusion:+val("cf-pe"), penalidadRetiro:+val("cf-pr"), maxAlternativas:+val("cf-ma"), tasaProyeccion:+val("cf-tp"), interesesActivos:document.getElementById("cf-int").checked, correosActivos:document.getElementById("cf-correos").checked, cuentaAportes:val("cf-cta").trim()}); toast("Reglas guardadas"); });
   on("f-correos", async()=>{

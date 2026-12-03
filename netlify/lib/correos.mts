@@ -30,12 +30,16 @@ export const cfgDe = (f: Fondo) => Object.assign(
   f.config.fondo || {}
 );
 
-/** Valor del fondo: saldo manual (extracto a la fecha de corte) + pagos validados consignados después del corte. */
+/** Valor del fondo: saldo escrito en Gestión (extracto con aportes y rendimientos) + pagos validados que aún no incluía.
+ *  saldoIncluye lista los pagos ya validados al guardar el saldo; sin ella (saldos viejos) se usa la fecha de corte. */
 export const saldoFondo = (f: Fondo) => {
   const c = cfgDe(f) as Doc;
   if (!(Number(c.saldo) > 0)) return 0;
   const corte = String(c.saldoFecha || "");
-  return Number(c.saldo) + Object.values(f.pagos).filter((p) => p.estado === "validado" && String(p.fecha || "") > corte).reduce((s, p) => s + (Number(p.monto) || 0), 0);
+  const incl = Array.isArray(c.saldoIncluye) ? new Set(c.saldoIncluye as string[]) : null;
+  return Number(c.saldo) + Object.entries(f.pagos)
+    .filter(([id, p]) => p.estado === "validado" && (incl ? !incl.has(id) : String(p.fecha || "") > corte))
+    .reduce((s, [, p]) => s + (Number(p.monto) || 0), 0);
 };
 
 /** Agrega la tasa de usura publicada en /usura.json (lo cargado en Gestión tiene prioridad). */
@@ -215,7 +219,7 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
     ...filas.map((x) => `• ${x.m.nombre}: ${x.situacion}. ${estadoTxt(x)}.`),
     "",
     mora.length ? `Total en mora: ${cop(totalMora)} (capital más intereses a la tasa de usura).` : "Nadie está en mora.",
-    saldoFondo(f) ? `Valor del fondo: ${cop(saldoFondo(f))}${c.saldoFecha ? ` (corte ${fechaLarga(c.saldoFecha)} más los pagos validados después)` : ""}.` : "",
+    saldoFondo(f) ? `Valor del fondo: ${cop(saldoFondo(f))}${c.saldoFecha ? ` (extracto del ${fechaLarga(c.saldoFecha)} más los pagos validados después)` : ""}.` : "",
     "",
     `Detalle en ${sitio()}`,
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
@@ -225,7 +229,7 @@ export function reporte(f: Fondo, hoy: string): Correo[] {
   const html = marco(`Reporte de ${mesNombre(o.periodo)}`,
     p(`Aporte de ${esc(mesNombre(o.periodo))}: cuota ${cop(o.monto)}, vencía el ${esc(fechaLarga(o.vence))}. <strong>${pagaron} de ${filas.length}</strong> pagaron.`) + tabla +
     p(`<br>${mora.length ? `Total en mora: <strong>${cop(totalMora)}</strong> (capital más intereses a la tasa de usura).` : "Nadie está en mora."}`) +
-    (c.saldoFecha ? p(`<span style="color:${GRIS};font-size:12px">Saldo con corte al ${esc(fechaLarga(c.saldoFecha))}, más los pagos validados después.</span>`) : "") + bloqueFondo(f, hoy));
+    (c.saldoFecha ? p(`<span style="color:${GRIS};font-size:12px">Saldo del extracto al ${esc(fechaLarga(c.saldoFecha))}, más los pagos validados después.</span>`) : "") + bloqueFondo(f, hoy));
 
   const para = Object.values(f.miembros).map((m) => m.email).filter(Boolean);
   const out: Correo[] = para.length ? [{ tipo: "reporte", para, asunto, texto, html }] : [];

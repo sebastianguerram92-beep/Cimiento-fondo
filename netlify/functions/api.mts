@@ -170,7 +170,7 @@ async function estadoCompleto() {
 }
 
 /* ---------- Reglas de escritura ---------- */
-const CAMPOS_SALDO = ["saldo", "saldoFecha", "invertidoAlternativas", "posiciones"];
+const CAMPOS_SALDO = ["saldo", "saldoFecha", "saldoIncluye", "invertidoAlternativas", "posiciones"];
 
 type Aviso = () => Promise<boolean>;
 // El acuse a quien pagó no cuenta para el mensaje "le llegó un correo a quien valida".

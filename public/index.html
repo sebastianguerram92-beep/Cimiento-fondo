@@ -668,11 +668,12 @@ function proyeccion(){
 function tablaProyeccion(){
   const c = cfg(), pts = proyeccion().slice(1, 13), n = Object.keys(S.miembros).length || 9;
   if (!pts.length) return "";
-  return `<section class="card"><div class="row"><div><h2>Saldo proyectado mes a mes</h2><div class="small muted">Valor del fondo hoy (${COP(proyeccion()[0].v)}) más la cuota de cada mes de los ${n} integrantes y el rendimiento a ${NUM(c.tasaProyeccion)}% E.A. Es una referencia, no una promesa de rentabilidad.</div></div></div>
+  return `<section class="card"><details class="plegable"><summary><div><h2>Saldo proyectado mes a mes</h2><div class="small muted">Con la cuota de ${mesNombre(pts[0].cuotaDe)}: <strong class="num">${COP(pts[0].v)}</strong>. Toca para ver los próximos ${pts.length} meses.</div></div></summary>
+    <div class="plegable-cuerpo"><div class="small muted">Valor del fondo hoy (${COP(proyeccion()[0].v)}) más la cuota de cada mes de los ${n} integrantes y el rendimiento a ${NUM(c.tasaProyeccion)}% E.A. Es una referencia, no una promesa de rentabilidad.</div>
     <div class="tablebox"><table>
       <thead><tr><th>Con la cuota de</th><th class="r col-estado">Cuota</th><th class="r col-estado">Entra al fondo</th><th class="r">Saldo proyectado</th></tr></thead>
       <tbody>${pts.map(x=>`<tr><td>${mesNombre(x.cuotaDe)}<br><span class="small muted">Se paga ${x.o?ventana(x.o):"en "+mesNombre(x.p)}</span><div class="solo-movil small muted">${n} × ${COP(x.cuota)} = ${COP(x.entra)}</div></td><td class="r num col-estado">${COP(x.cuota)}</td><td class="r num col-estado">${COP(x.entra)}</td><td class="r num"><strong>${COP(x.v)}</strong><br><span class="small muted">+${COP(x.rend)} rend.</span></td></tr>`).join("")}</tbody>
-    </table></div></section>`;
+    </table></div></div></details></section>`;
 }
 
 function grafico(){

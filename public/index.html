@@ -173,8 +173,9 @@ svg text{fill:var(--muted);font-family:var(--body)}
 .rg-flow li>div{display:flex;flex-direction:column;gap:2px;padding-top:3px;min-width:0}
 .rg-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
 .rg-box{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.rg-cols{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:150px}
+.rg-cols{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px}
 .rg-cols>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+@media (max-width:520px){.rg-cols{gap:3px}.rg-cols span{font-size:10px}}
 .rg-cols i{display:block;width:100%;max-width:44px;background:var(--brand);border-radius:6px 6px 2px 2px}
 .rg-cols>div:last-child i{background:var(--amber)}
 .rg-tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
@@ -813,12 +814,12 @@ function vistaReglas(){
   const fuente = t => `<span class="rg-src">${t}</span>`;
   const paso = (n, tit, txt, cls="") => `<li class="${cls}"><b>${n}</b><div><strong>${tit}</strong>${txt?`<span class="small muted">${txt}</span>`:""}</div></li>`;
   const barra = (lbl, pct, val, nota, cls="") => `<div class="rg-bar ${cls}"><div class="rg-bar-l"><span>${lbl}</span><strong class="num">${val}</strong></div><div class="bar" role="img" aria-label="${esc(lbl)}: ${esc(val)}"><span style="width:${Math.max(0,Math.min(100,pct))}%"></span></div>${nota?`<div class="small muted">${nota}</div>`:""}</div>`;
-  const escala = [["jul",100000],["ago",110000],["sep",121000],["oct",133100],["nov",146410],["dic",161051]];
-  const maxE = 161051;
+  const escala = [["jul",100000],["ago",110000],["sep",121000],["oct",133100],["nov",146410],["dic",161051],["ene",177156],["feb",194872],["mar",214359],["abr",235795],["may",259374],["jun",285312]];
+  const maxE = 285312;
   const secciones = [["rg-entrada","Entrada"],["rg-mora","Aportes y mora"],["rg-salida","Salida"],["rg-venta","Venta de participación"],["rg-decisiones","Decisiones"],["rg-pendiente","Por definir"]];
   return `<div class="stack rg">
   <div><h1>Reglas del fondo</h1>
-    <p class="muted small" style="margin:6px 0 0;max-width:70ch">Resumen del contrato de cuentas en participación, del memorando firmado el 16 de julio de 2026 y de los acuerdos de la reunión del 5 de noviembre de 2026. Los acuerdos de la reunión mandan sobre el contrato mientras se formalizan. Esto es un resumen: si hay diferencia, vale el documento firmado.</p></div>
+    <p class="muted small" style="margin:6px 0 0;max-width:70ch">Resumen del contrato de cuentas en participación, del memorando firmado el 16 de julio de 2026 y de los acuerdos de las reuniones del 5 de noviembre y del 3 de diciembre de 2026. Los acuerdos de la reunión mandan sobre el contrato mientras se formalizan. Esto es un resumen: si hay diferencia, vale el documento firmado.</p></div>
   <nav class="rg-nav" aria-label="Temas">${secciones.map(([id,l])=>`<button class="pill n" data-act="ir" data-id="${id}">${l}</button>`).join("")}</nav>
 
   <section class="card" id="rg-entrada"><div class="row"><h2>Entrada</h2>${fuente("Contrato cl. 1, 14, 16, 30, 33 · Memorando cl. 6")}</div>
@@ -836,12 +837,12 @@ function vistaReglas(){
     <div class="alert n"><div><strong>Todos aportan lo mismo</strong><span class="small">Nadie puede poner más plata por su cuenta para subir su porcentaje. Los porcentajes solo cambian por un aporte extraordinario aprobado que alguien no ponga, o por la capitalización de utilidades.</span></div></div>
   </section>
 
-  <section class="card" id="rg-mora"><div class="row"><h2>Aportes y mora</h2>${fuente("Contrato cl. 12, 13, 16, 17, 18, 20 · Reunión 5-nov")}</div>
-    <h3>Cuota mensual: sube 10% cada mes el primer semestre</h3>
-    <div class="rg-cols" role="img" aria-label="Escala de aportes de julio a diciembre de 2026, de 100.000 a 161.051 pesos">
-      ${escala.map(([m,v])=>`<div><span class="small num">${NUM(v/1000,1)}k</span><i style="height:${Math.round(v/maxE*100)}%"></i><span class="small muted">${m}</span></div>`).join("")}
+  <section class="card" id="rg-mora"><div class="row"><h2>Aportes y mora</h2>${fuente("Contrato cl. 12, 13, 16, 17, 18, 20 · Reuniones 5-nov y 3-dic")}</div>
+    <h3>Cuota mensual: sube 10% cada mes hasta junio de 2027</h3>
+    <div class="rg-cols" role="img" aria-label="Escala de aportes de julio de 2026 a junio de 2027, de 100.000 a 285.312 pesos">
+      ${escala.map(([m,v])=>`<div><span class="small num">${NUM(v/1000,0)}k</span><i style="height:${Math.round(v/maxE*76)}%"></i><span class="small muted">${m}</span></div>`).join("")}
     </div>
-    <div class="small muted">Desde 2027 la cuota la fija el comité con el 70%, y nunca puede bajar de la última (${COP(161051)}). ${PD("cuota 2027 y cuota máxima, en diciembre")}</div>
+    <div class="small muted">En la reunión del 3 de diciembre se aprobó por mayoría seguir subiendo la cuota 10% cada mes hasta junio de 2027, cuando llega a ${COP(285312)}. Lo que pase después se decide en junta (70%), y la cuota nunca puede bajar de la última. Las reglas y las cuotas no se cambian por situaciones individuales. ${PD("la cuota desde julio de 2027")}</div>
     <h3>El mes de cada aporte</h3>
     <div class="rg-tl" role="img" aria-label="Línea de tiempo de la mora">
       <div class="ok"><strong>Día ${c.diaInicio} al ${c.diaFin}</strong><span>Pagas la cuota del mes anterior</span></div>
@@ -895,7 +896,7 @@ function vistaReglas(){
     <div class="alert n"><div><strong>Derecho de acompañamiento</strong><span class="small">Si alguien con más del 25% de las cuotas le vende a un tercero, los demás tienen 10 días hábiles para sumarse y vender en las mismas condiciones.</span></div></div>
   </section>
 
-  <section class="card" id="rg-decisiones"><div class="row"><h2>Toma de decisiones</h2>${fuente("Contrato cl. 10, 24 a 29 · Memorando cl. 11 · Reunión 5-nov")}</div>
+  <section class="card" id="rg-decisiones"><div class="row"><h2>Toma de decisiones</h2>${fuente("Contrato cl. 10, 24 a 29 · Memorando cl. 11 · Reuniones 5-nov y 3-dic")}</div>
     <div class="small muted">Decide el Comité de Miembros: los 9 integrantes. Los votos pesan según las cuotas de cada uno (hoy casi iguales). Quien está en mora no vota. Se puede votar en persona, por videollamada o con poder escrito.</div>
     <div class="rg-bars">
       ${barra("Mayoría simple",51,"50% + 1","Operación del día a día, inversiones habituales dentro de los límites, actas, cambiar roles internos.")}
@@ -924,12 +925,14 @@ function vistaReglas(){
     </ol>
     <h3>Roles y reuniones</h3>
     <div class="list small">
-      <div><span>Gestor y tesorería</span><strong>Felipe Martínez</strong></div>
+      <div><span>Gestor y tesorería</span><strong>Nicolás Otálvaro</strong></div>
       <div><span>Coordinación y actas</span><strong>Federico Herrera</strong></div>
       <div><span>Supervisión financiera</span><strong>Alejandro Martínez</strong></div>
       <div><span>Responsable legal (suplente de coordinación)</span><strong>Nicolás Otálvaro</strong></div>
       <div><span>Plataforma</span><strong>Sebastián Guerra</strong></div>
       <div><span>Reuniones ordinarias y reporte del gestor</span><strong>Cada trimestre</strong></div>
+      <div><span>Firma del contrato de cuentas en participación</span><strong>A más tardar el 31 de diciembre de 2026</strong></div>
+      <div><span>Próxima reunión (tentativa)</span><strong>18 de febrero de 2027</strong></div>
     </div>
     <div class="small muted">Los roles internos se cambian con mayoría simple. Todas las decisiones quedan en actas numeradas, firmadas por el coordinador y el responsable legal. Quien tenga un conflicto de interés debe avisarlo por escrito al responsable legal.</div>
   </section>
@@ -942,7 +945,7 @@ function vistaReglas(){
       <div><span><strong>Multas por pagar tarde</strong><br><span class="muted">Hoy hay intereses de mora a la tasa de usura y la penalidad de exclusión. Falta definir si habrá multas adicionales y de cuánto.</span></span></div>
       <div><span><strong>Cómo se cuentan las mayorías</strong><br><span class="muted">Sobre todos los habilitados o solo sobre los votos emitidos.</span></span></div>
       <div><span><strong>Cláusula de arbitraje en el contrato</strong><br><span class="muted">El contrato la menciona pero no la incluye. El memorando pacta arbitraje en Medellín.</span></span></div>
-      <div><span><strong>Cuota 2027 y cuota máxima</strong><br><span class="muted">Se decide en la reunión de diciembre.</span></span></div>
+      <div><span><strong>Cuota desde julio de 2027 y cuota máxima</strong><br><span class="muted">Hasta junio sube 10% cada mes (reunión del 3 de diciembre). Lo que sigue se decide en junta.</span></span></div>
       <div><span><strong>Fallecimiento</strong><br><span class="muted">El procedimiento para reconocer a los herederos.</span></span></div>
       <div><span><strong>Paso a S.A.S.</strong><br><span class="muted">El contrato la vuelve obligatoria al llegar a ${COP(50000000)}; en la reunión quedó como referencia para estudiarla, no como obligación.</span></span></div>
     </div>

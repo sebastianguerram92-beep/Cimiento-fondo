@@ -373,11 +373,10 @@ function estadoMiembro(mid){
     porValidar: pagosDe(mid).filter(p=>p.estado==="pendiente")
   };
 }
-// El ciclo de pago de una cuota abre el día en que sale el recordatorio: el último día del mes
-// anterior al plazo (p. ej. la cuota de noviembre, que vence el 5 de diciembre, desde el 30 de noviembre).
-// También abre antes si alguien ya envió el pago de esa cuota: quien pagó sale "En validación"
-// y los demás "Pendiente de pago" (sin mora hasta el día 6).
-const cicloAbierto = (o, h) => sumDia(h) >= abre(o) ||
+// El ciclo de pago de una cuota abre el día en que empieza la mora de la cuota anterior (el día 6):
+// p. ej. la cuota de diciembre, que vence el 5 de enero, se puede pagar y sale "Pendiente de pago"
+// desde el 6 de diciembre. También abre si alguien ya envió el pago de esa cuota.
+const cicloAbierto = (o, h) => h > o.periodo + "-" + o.vence.slice(8) ||
   Object.values(S.pagos||{}).some(p=>(p.tipo||"aporte")==="aporte" && p.periodo===o.periodo && (p.estado==="pendiente"||p.estado==="validado"));
 function chipEstado(e){
   if (e.exclusion) return `<span class="pill bad"><span class="dot"></span>Causal de exclusión</span>`;

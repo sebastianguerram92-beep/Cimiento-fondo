@@ -99,6 +99,8 @@ form{display:flex;flex-direction:column;gap:12px}
 @media (max-width:560px){.fields{grid-template-columns:1fr}}
 .solo-movil,.solo-movil-i{display:none}
 @media (max-width:600px){.col-estado,.solo-pc{display:none}.solo-movil{display:block;margin-top:6px}.solo-movil-i{display:inline}}
+/* Integrantes en el celular: filas compactas para que quepan todos en una pantalla */
+@media (max-width:600px){.t-int td{padding:6px 4px;line-height:1.25}.t-int td br{display:none}.t-int .solo-movil{margin-top:3px}.t-int .pill{font-size:11px;padding:2px 8px;gap:4px}}
 .check{display:flex;gap:10px;align-items:center;min-height:44px}
 .check input{width:20px;height:20px}
 .tablebox{overflow-x:auto;margin:0 -4px}
@@ -777,9 +779,9 @@ function vistaGeneral(){
         <span class="small muted">${last.v>=c.meta?"A este ritmo se llega en "+mesNombre(last.p):"No se llega en 6 años al ritmo actual"} (proyección a ${NUM(c.tasaProyeccion)}% E.A.; referencia para estudiar la S.A.S., no es una promesa de rentabilidad).</span>
       </section>
     </div>
-    <section class="card"><div class="row"><h2>Integrantes</h2><span class="small muted">Votos ponderados por participación</span></div><div class="tablebox"><table>
+    <section class="card"><div class="row"><h2>Integrantes</h2><span class="small muted">Votos ponderados por participación</span></div><div class="tablebox"><table class="t-int">
       <thead><tr><th>Integrante</th><th class="r">Aportado</th><th class="r"><span class="solo-pc">Participación</span><span class="solo-movil-i">%</span></th><th class="col-estado">Estado</th></tr></thead>
-      <tbody>${est.map(({id,m,e})=>`<tr><td>${esc(m.nombre)}${(m.roles||[]).filter(r=>r!=="admin").length?`<br><span class="small muted">${(m.roles||[]).filter(r=>r!=="admin").map(r=>ROL_NOMBRE[r]).join(", ")}</span>`:""}<div class="solo-movil">${chipEstado(e)}</div></td><td class="r num">${COP(e.aportado)}</td><td class="r num">${PCT(e.participacion)}</td><td class="col-estado">${chipEstado(e)}</td></tr>`).join("")}</tbody>
+      <tbody>${est.map(({id,m,e})=>`<tr><td>${esc(m.nombre)}${(m.roles||[]).filter(r=>r!=="admin").length?`<br><span class="small muted solo-pc">${(m.roles||[]).filter(r=>r!=="admin").map(r=>ROL_NOMBRE[r]).join(", ")}</span>`:""}<div class="solo-movil">${chipEstado(e)}</div></td><td class="r num">${COP(e.aportado)}</td><td class="r num">${PCT(e.participacion)}</td><td class="col-estado">${chipEstado(e)}</td></tr>`).join("")}</tbody>
     </table></div></section>
     <section class="card"><div class="row"><div><h2>Historia y proyección</h2><div class="small muted">Aportes acumulados y saldo proyectado con las cuotas del calendario de Gestión${ultimaCuota()?` (hasta ${mesNombre(ultimaCuota().periodo)}, ${COP(ultimaCuota().monto)})`:""}; después se mantiene la última cuota.</div></div></div>
       <div class="row small"><span><span style="display:inline-block;width:18px;height:3px;background:var(--brand);vertical-align:middle"></span> Aportes acumulados</span><span><span style="display:inline-block;width:18px;border-top:2px dashed var(--muted);vertical-align:middle"></span> Saldo proyectado</span></div>
